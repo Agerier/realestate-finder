@@ -257,7 +257,7 @@ def build(raw, version):
     for d in ("k", "p"):
         (tmp / d).mkdir(parents=True)
     energy, flats, links, names, total = certificates(raw), [], {}, {}, [0, 0]
-    shp = sorted(raw.glob("*_kk_shp.zip"), key=lambda p: -p.stat().st_size)
+    shp = sorted((p for p in raw.glob("[0-9]*_kk_shp.zip") if p.is_file()), key=lambda p: -p.stat().st_size)
     with ProcessPoolExecutor(min(os.cpu_count() or 2, 6)) as pool:
         jobs = [pool.submit(municipality, raw, tmp, p.name[:7], p, energy) for p in shp]
         for j in as_completed(jobs):
