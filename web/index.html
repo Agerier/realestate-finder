@@ -102,6 +102,10 @@ th, td { padding: 11px 16px; text-align: right; white-space: nowrap; font-varian
 tr + tr td, tbody tr td { border-top: 1px solid var(--line); } td .plain { color: var(--text); font-weight: 550; text-decoration-color: var(--line); } th:first-child, td:first-child { text-align: left; white-space: normal; } tbody tr:hover { background: var(--soft); }
 .chart { position: relative; margin-top: 14px; } .chart svg { display: block; width: 100%; height: auto; overflow: visible; } .chart text { fill: var(--muted); font-size: 12px; }
 .tip { position: absolute; top: 0; padding: 6px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow); }
+.ads { display: grid; gap: 10px; } .ad { display: grid; grid-template-columns: 124px 1fr; gap: 16px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); color: var(--text); text-decoration: none; transition: border-color .15s; }
+.ad:hover { border-color: var(--accent); } .ad img { display: block; width: 124px; height: 93px; object-fit: cover; border-radius: 9px; background: var(--soft); } .adt { min-width: 0; line-height: 1.45; overflow-wrap: anywhere; } .adp { font-size: 18px; font-weight: 650; letter-spacing: -.01em; } .adh { margin: 22px 0 10px; } #panel > .adh:first-child { margin-top: 8px; }
+#shots { display: flex; gap: 8px; width: 100%; margin-top: 12px; overflow-x: auto; scrollbar-width: none; } #shots a { position: relative; flex: none; border-radius: var(--r-s); overflow: hidden; } #shots img { display: block; width: 140px; height: 100px; object-fit: cover; background: var(--soft); }
+#shots span { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 99px; background: #0b120ecc; color: #fff; font-size: 12px; font-weight: 600; } .adpop { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 8px; }
 /* розы ветров для Васту: кнопки стоят по сторонам света */
 .roses { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 28px; margin-bottom: 26px; } .roses > div { display: flex; flex-direction: column; } .rose { margin-top: auto !important; padding-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .rose .chip { min-height: 48px; padding: 4px 6px; border-radius: var(--r-s); font-size: 13px; line-height: 1.2; hyphens: auto; } .rose::after { content: "✦"; grid-area: 2 / 2; place-self: center; color: var(--muted); font-size: 20px; }
@@ -168,7 +172,7 @@ dialog::backdrop { background: #0b120e80; } @media (prefers-reduced-motion: no-p
 </main>
 <footer class="muted" id="foot"></footer>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
-<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="around.js"></script><script src="risks.js"></script><script src="layers.js"></script><script src="prices.js"></script>
+<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="around.js"></script><script src="ads.js"></script><script src="risks.js"></script><script src="layers.js"></script><script src="prices.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -377,7 +381,7 @@ function stats(list) {
     <div><p class="muted">${t("Средняя сумма сделки", "Vidējā darījuma summa", "Average deal amount")}</p><p class="big">${eur(a.deal, 0)}</p><p class="muted">${t("По всем сделкам в списке", "Visi sarakstā esošie darījumi", "Based on all deals in the list")}: ${n(list.length)}</p></div></div>`;
 }
 let tab = "deals";
-const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка", "Novērtējums", "Estimate"], render: () => Near.render($("panel")) },
+const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, ads: { name: ["Продаётся", "Pārdod", "For sale"], render: () => Ads.render($("panel")) }, near: { name: ["Оценка", "Novērtējums", "Estimate"], render: () => Near.render($("panel")) },
   house: { name: ["Дом и земля", "Ēka un zeme", "Property"], render: () => House.render($("panel")) },
   risks: { name: ["Риски", "Riski", "Risks"], render: () => Risks.render($("panel")) },
   around: { name: ["Рядом", "Apkārtne", "Nearby"], render: () => Around.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
@@ -385,9 +389,9 @@ const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: ()
 function showTab() { const b = document.querySelector("[data-tab][aria-selected=true]"), bar = b?.parentNode; if (bar) bar.scrollLeft = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2; }
 function show() {
   const a = res.address;
-  $("out").innerHTML = `<div class="place"><h2>${a.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(a.std, a.flat))}</h2><p class="muted">${plural(res.deals.length, "deal")}, ${day(res.from)} – ${day(res.to)}</p></div><div id="mapbox"${a.lat == null || a.lon == null ? " hidden" : ""}></div>
+  $("out").innerHTML = `<div class="place"><h2>${a.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(a.std, a.flat))}</h2><p class="muted">${plural(res.deals.length, "deal")}, ${day(res.from)} – ${day(res.to)}</p><div id="shots" role="group" hidden></div></div><div id="mapbox"${a.lat == null || a.lon == null ? " hidden" : ""}></div>
     <div class="tabs" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k == tab}">${t(...v.name)}</button>`).join("")}</div><div id="panel" role="tabpanel"></div>`;
-  showTab(); TABS[tab].render(); drawMap(a);
+  showTab(); TABS[tab].render(); drawMap(a); Ads.head();
 }
 function showDeals() {
   const a = res.address, all = res.deals, groups = {};

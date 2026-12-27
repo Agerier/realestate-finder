@@ -1,0 +1,34 @@
+name: Свежие объявления
+on:
+  schedule:
+    - cron: "23 4,8,12,16,20 * * *"
+  push:
+    branches: [main]
+    paths: ["ads/**", ".github/workflows/ads.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: ads
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # найденные адреса берутся из прошлого запуска, чтобы не искать их заново
+      - run: |
+          mkdir out
+          curl -sfL -o out/geo.json "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/ads/geo.json" || rm -f out/geo.json
+          node ads/collect.js out
+      # ветка ads всегда из одного коммита: история объявлений не хранится
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b ads
+          git add ads.json geo.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Объявления $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" ads

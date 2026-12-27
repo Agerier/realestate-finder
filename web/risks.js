@@ -126,7 +126,7 @@ const Risks = (() => {
       draw: d => mark(d, d[2] ? "#a3231a" : "#d98a00", () => `<b>${esc(d[3])}</b><br>${kindOf(d)}, ${esc(pick(PLACE, d[4]) || d[4])}<br><span class="muted">${esc(d[5])}</span>`) },
     { name: ["Деградирующие здания Риги", "Vidi degradējošas būves Rīgā", "Derelict buildings in Riga"], load: async () => (await Data.risks()).ruins, legend: () => [["#5b4636", t("здание с присвоенным классом", "klasificēta būve", "classified building")]],
       draw: d => mark(d, "#5b4636", () => `<b>${esc(d[3])}</b><br>${t("деградирующее здание, класс", "vidi degradējoša būve, klase", "derelict building, class")} ${esc(d[2])}<br><span class="muted">${esc(d[4])}</span>`) },
-    ...Around.layers(),
+    ...Around.layers(), ...Ads.layers(),
   ];
   const TINT = { nature: true, forest: true };                // эти сервисы рисуют всё серым, цвет задаёт фильтр в стилях
   const ZOOM = 12;
@@ -156,7 +156,7 @@ const Risks = (() => {
       const rows = close ? await l.load(area).catch(() => null) : [];
       if (my != l.turn || !map.hasLayer(l.layer)) continue;    // карту успели сдвинуть, ответ устарел
       l.broken = !rows;
-      const near = (rows || []).filter(d => area.contains([d[0], d[1]])), keep = new Set(near);
+      const near = (rows || []).filter(d => area.contains([d.lat ?? d[0], d.lon ?? d[1]])), keep = new Set(near);
       // отметки не пересоздаются: сдвиг карты под всплывающее окно закрыл бы это окно
       l.marks ??= new Map(); for (const [d, m] of l.marks) if (!keep.has(d)) { l.layer.removeLayer(m); l.marks.delete(d); }
       if (!rows) legend();

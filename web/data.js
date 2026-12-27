@@ -199,6 +199,6 @@ const Data = (() => {
     return (await cells("s", { lat, lon, radius })).flat().map(r => ({ r, m: Estimate.distance(lat, lon, r[0], r[1]) })).filter(x => x.m <= radius);
   }
 
-  return { status, suggest, deals, deal, parcel, near, known, stats, risks, around, stops, sites, groups, shapes, cadastre, limitNames, address, setBase: b => base = b };
+  return { status, suggest, houses: text => findHouses(text, true), deals, deal, parcel, near, known, stats, risks, around, stops, sites, groups, shapes, cadastre, limitNames, address, setBase: b => base = b };
 })();
 if (typeof module != "undefined") module.exports = Data;
