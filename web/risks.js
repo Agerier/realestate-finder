@@ -148,13 +148,16 @@ const Risks = (() => {
   async function points() {
     for (const l of LAYERS.filter(x => x.points)) {
       if (!map.hasLayer(l.layer)) continue;
-      const rows = (await Data.risks().catch(() => null))?.[l.points]; l.broken = !rows; l.layer.clearLayers();
-      if (!rows || map.getZoom() < ZOOM) { legend(); continue; }
-      const area = map.getBounds().pad(.1);
-      for (const d of rows) if (area.contains([d[0], d[1]])) {
+      const rows = (await Data.risks().catch(() => null))?.[l.points]; l.broken = !rows;
+      const area = map.getBounds().pad(.1), near = map.getZoom() < ZOOM ? [] : (rows || []).filter(d => area.contains([d[0], d[1]])), keep = new Set(near);
+      // отметки не пересоздаются: сдвиг карты под всплывающее окно закрыл бы это окно
+      l.marks ??= new Map(); for (const [d, m] of l.marks) if (!keep.has(d)) { l.layer.removeLayer(m); l.marks.delete(d); }
+      if (!rows) legend();
+      for (const d of near) if (!l.marks.has(d)) {
         const dirt = l.points == "dirty";
-        L.circleMarker([d[0], d[1]], { radius: 6, weight: 2, color: "#fff", fillColor: dirt ? (d[2] ? "#a3231a" : "#d98a00") : "#5b4636", fillOpacity: 1 })
+        const mark = L.circleMarker([d[0], d[1]], { radius: 6, weight: 2, color: "#fff", fillColor: dirt ? (d[2] ? "#a3231a" : "#d98a00") : "#5b4636", fillOpacity: 1 })
           .bindPopup(() => dirt ? `<b>${esc(d[3])}</b><br>${kindOf(d)}, ${esc(pick(PLACE, d[4]) || d[4])}<br><span class="muted">${esc(d[5])}</span>` : `<b>${esc(d[3])}</b><br>${t("деградирующее здание, класс", "vidi degradējoša būve, klase", "derelict building, class")} ${esc(d[2])}<br><span class="muted">${esc(d[4])}</span>`).addTo(l.layer);
+        l.marks.set(d, mark);
       }
     }
   }

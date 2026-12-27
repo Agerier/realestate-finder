@@ -99,20 +99,20 @@ const House = (() => {
       const r = list[0]; if (r[0] < box[0] - 3e4 || r[0] > box[2] + 3e4 || r[1] < box[1] - 6e4 || r[1] > box[3] + 6e4) continue;
       keep.add(code); if (drawn.has(code)) continue;
       const p = L.polygon(rings(list), { ...style, fillOpacity: kind ? .22 : 0.01, weight: kind ? .8 : 1.4 });
-      p.bindPopup(() => info(code), { maxWidth: 280 }); drawn.set(code, p); group.addLayer(p);
+      p.bindPopup("…", { maxWidth: Math.min(280, map.getSize().x - 110), minWidth: 190, autoPanPaddingTopLeft: [58, 12] }).on("popupopen", async e => e.popup.setContent(await info(code))); drawn.set(code, p); group.addLayer(p);
     }
     for (const [code, p] of drawn) if (!keep.has(code)) { group.removeLayer(p); drawn.delete(code); }
   }
-  function info(code) {
-    const el = document.createElement("div"); el.textContent = "…";
-    (async () => {
-      const kad = await Data.cadastre([code]), p = kad.p[code], b = kad.b[code], o = p || b; if (!o) { el.textContent = code; return; }
+  async function info(code) {                              // окно получает готовый текст: тогда карта сама сдвигается под его размер
+    const el = document.createElement("div");
+    try {
+      const kad = await Data.cadastre([code]), p = kad.p[code], b = kad.b[code], o = p || b; if (!o) { el.textContent = code; return el; }
       const homes = (await Promise.all((o.h || []).slice(0, 6).map(h => Data.address(h)))).filter(Boolean);
       el.innerHTML = `<p><b>${p ? t("Участок", "Zemes vienība", "Parcel") : esc(pick(USE, b.u) || b.n)}</b><br>${code}</p><p>${[m2(o.a), p ? mainUse(p.u) : b.y, b && wearOf(b.w), o.v && `${t("кадастровая стоимость", "kadastrālā vērtība", "cadastral value")} ${money(o.v[0])}`].filter(Boolean).map(esc).join("<br>")}</p>` +
         homes.slice(0, 5).map(x => `<p><button data-home="${x.id}">${esc(x.std)}</button></p>`).join("") + `<button data-cad="${code.slice(0, 11)}">${t("Открыть участок и его сделки", "Atvērt zemes vienību un tās darījumus", "Open parcel and its deals")}</button>`;
       el.querySelectorAll("[data-home]").forEach(x => x.onclick = () => openAddress(+x.dataset.home));
       el.querySelector("[data-cad]").onclick = e => openParcel(e.target.dataset.cad);
-    })().catch(e => el.textContent = errText(e));
+    } catch (e) { el.textContent = errText(e); }
     return el;
   }
   function setup() {                                       // вызывается один раз, когда создана карта
@@ -124,7 +124,7 @@ const House = (() => {
     marks ??= L.layerGroup(); marks.clearLayers();
     if (!res || res.address.lat == null) return marks;
     const list = await Data.sites({ lat: res.address.lat, lon: res.address.lon, radius: 1500 }).catch(() => []);
-    for (const s of list) L.circleMarker([s.lat, s.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#7a3fb0", fillOpacity: 1 }).bindPopup(() => `<b>${work(s.kind)}, ${stage(s.stage)}</b><br>${esc(s.name)}<br>${esc(s.where)}<br><span class="muted">${s.no}, ${day(s.date)}</span>`, { maxWidth: 280 }).addTo(marks);
+    for (const s of list) L.circleMarker([s.lat, s.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#7a3fb0", fillOpacity: 1 }).bindPopup(() => `<b>${work(s.kind)}, ${stage(s.stage)}</b><br>${s.name.length > 1 ? esc(s.name) + "<br>" : ""}${esc(s.where)}<br><span class="muted">${s.no}, ${day(s.date)}</span>`, { maxWidth: 280 }).addTo(marks);
     return marks;
   }
   return { render, setup, construction, material, zone: k => pick(ZONE, k) };
