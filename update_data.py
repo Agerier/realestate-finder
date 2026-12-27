@@ -129,7 +129,7 @@ CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE addr(id INTEGER PRIMARY KEY, rank INT UNIQUE, std TEXT, old TEXT, lat REAL, lon REAL);
 -- rowid = addr.rank: выдача сразу идёт в нужном порядке (Рига, Юрмала, Пиерига, остальные)
 CREATE VIRTUAL TABLE addr_fts USING fts5(t, old, content='', prefix='1 2 3');
-CREATE TABLE flat(addr INT, name TEXT, PRIMARY KEY(addr, name)) WITHOUT ROWID;
+CREATE TABLE flat(addr INT, name TEXT, code INT, PRIMARY KEY(addr, name)) WITHOUT ROWID;
 CREATE TABLE deal(id INTEGER PRIMARY KEY, src TEXT, obj TEXT, date TEXT, amount REAL, std TEXT,
   cad TEXT, area REAL, land REAL, rooms TEXT, floor TEXT, year TEXT, share TEXT,
   nobj INT, price_m2 REAL, raw BLOB);
@@ -166,14 +166,15 @@ def load_addresses(db, files):
                    ((rank, " ".join(tokens(a[1])), " ".join(tokens(a[2])))
                     for rank, a in enumerate(addr, 1)))
 
-    flats, live = {}, {a[0] for a in addr}
+    flats, codes, live = {}, [], {a[0] for a in addr}
     _, c, rows = read_csv(files["dziv"])
-    require(files["dziv"], c, ["STATUSS", "VKUR_CD", "NOSAUKUMS", "STD"])
-    st, parent, name, std_i = (c[x] for x in ("STATUSS", "VKUR_CD", "NOSAUKUMS", "STD"))
+    require(files["dziv"], c, ["KODS", "STATUSS", "VKUR_CD", "NOSAUKUMS", "STD"])
+    kods, st, parent, name, std_i = (c[x] for x in ("KODS", "STATUSS", "VKUR_CD", "NOSAUKUMS", "STD"))
     for r in rows:
         if r[st] == "EKS" and int(r[parent]) in live:
             flats[fold(strip_postcode(r[std_i]))] = (int(r[parent]), r[name].upper())
-    db.executemany("INSERT OR IGNORE INTO flat VALUES(?,?)", flats.values())
+            codes.append((int(r[parent]), r[name].upper(), int(r[kods])))
+    db.executemany("INSERT OR IGNORE INTO flat VALUES(?,?,?)", codes)
     log(f"Адресов домов: {len(addr)}, квартир и помещений: {len(flats)}")
     return houses, flats
 

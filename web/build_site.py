@@ -8,12 +8,15 @@ dist/d/<версия>/a/<n>.bin     - адреса, сгруппированны
 dist/d/<версия>/b/<n>.bin     - квартиры и сделки домов (номер файла = код адреса % BUCKETS)
 dist/d/<версия>/g/<y>_<x>.bin - сделки с точным адресом по клеткам карты, g/index.bin - список клеток
 dist/d/<версия>/stats.bin     - медианные цены по городам, краям и районам Риги
+dist/d/<версия>/k, p          - кадастр и границы (cadastre.py), m/<группа>.bin - сделки по номеру участка
+dist/d/<версия>/c/<y>_<x>.bin - идущие стройки по клеткам карты (bis.py)
 Файлы .bin - это JSON, сжатый gzip.
 """
 import gzip
 import io
 import json
 import math
+import os
 import re
 import shutil
 import sqlite3
@@ -30,6 +33,8 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB.parent))
 from common import DATA, DB, tokens  # noqa: E402
+import bis  # noqa: E402
+import cadastre  # noqa: E402
 from geo import inside, read_dbf, read_shp, to_lks  # noqa: E402
 
 DIST = WEB / "dist"
@@ -65,6 +70,14 @@ def keys(street, house, old):
 
 def pack(obj):
     return gzip.compress(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
+
+
+def link(src, dst):
+    """Жёсткая ссылка вместо копии: 200 МБ кадастра не дублируются на диске."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy(src, dst)
 
 
 def save(path, obj):
@@ -153,7 +166,7 @@ def build():
 
     # адреса: файл -> улица -> дома [номер, индекс, код, порядок в выдаче]
     shards = defaultdict(lambda: defaultdict(list))
-    buckets = defaultdict(lambda: defaultdict(lambda: [None, None, [], [], ""]))
+    buckets = defaultdict(lambda: defaultdict(lambda: [None, None, [], [], "", {}, [], [], []]))
     for i, rank, std, old, lat, lon in db.execute("SELECT id, rank, std, old, lat, lon FROM addr"):
         street, house, place, post = split(std)
         if join(street, house, place, post) != std:
@@ -162,8 +175,22 @@ def build():
             shards[k][street, place, old].append((house, post, i, rank))
         b = buckets[i % BUCKETS][i]
         b[0], b[1], b[4] = lat, lon, std
-    for a, name in db.execute("SELECT addr, name FROM flat"):
-        buckets[a % BUCKETS][a][2].append(name)
+    # кадастр: у дома - здания, участки и сведения о квартирах {номер: [обозначение, площадь, этаж, помещений, стоимость, рыночная база]}
+    kad = cadastre.unpack(cadastre.OUT / "links.bin")
+    flats = {f[0]: f[1:] for f in kad["flats"]}
+    for a, name, code in db.execute("SELECT addr, name, code FROM flat"):
+        b = buckets[a % BUCKETS][a]
+        b[2].append(name)
+        if code in flats:
+            b[5][name] = flats[code]
+    for a, (houses, parcels) in kad["links"].items():
+        b = buckets[int(a) % BUCKETS].get(int(a))
+        if b:
+            b[6], b[7] = houses, parcels
+    projects, active = bis.load()
+    for a, rows in projects.items():
+        if a in buckets[a % BUCKETS]:
+            buckets[a % BUCKETS][a][8] = rows
     links = defaultdict(list)
     for a, d, flat in db.execute("SELECT addr, deal, flat FROM deal_addr ORDER BY date DESC, deal DESC"):
         links[a % BUCKETS].append((a, d, flat))
@@ -195,6 +222,34 @@ def build():
         jobs.append(pool.submit(save, out / "g" / f"{y}_{x}.bin", body))
     save(out / "g" / "index.bin", [f"{y}_{x}" for y, x in cells])
     save(out / "stats.bin", market(db, meta, {s: {c: i for i, c in enumerate(v)} for s, v in cols.items()}))
+    # идущие стройки по клеткам карты
+    (out / "c").mkdir()
+    sites = defaultdict(list)
+    for row in active:
+        sites[math.floor(row[0] / CELL[0]), math.floor(row[1] / CELL[1])].append(row)
+    for (y, x), rows in sites.items():
+        jobs.append(pool.submit(save, out / "c" / f"{y}_{x}.bin", rows))
+    save(out / "c" / "index.bin", [f"{y}_{x}" for y, x in sites])
+
+    # сделки с землёй и домами по номеру участка: находятся и те, у которых в источнике нет адреса
+    (out / "m").mkdir()
+    by_parcel = defaultdict(lambda: defaultdict(list))
+    for *head, raw in db.execute(f"SELECT {', '.join(SUMMARY)}, raw FROM deal WHERE src != 'tg' ORDER BY date DESC, id DESC"):
+        rows = json.loads(zlib.decompress(raw))
+        c = cols[head[1]]
+        lands, homes = c.index("ParCadNrList"), c.index("BuiCadNr") if "BuiCadNr" in c else None
+        codes = {n for r in rows for n in re.findall(r"\d{11}", r[lands])}
+        codes |= {r[homes][:11] for r in rows if homes and len(r[homes]) == 14}
+        for n in codes:
+            by_parcel[n[:7]][n].append(["", *head, rows])
+    for g, body in by_parcel.items():
+        jobs.append(pool.submit(save, out / "m" / f"{g}.bin", body))
+    save(out / "m" / "index.bin", sorted(by_parcel))
+
+    for d in ("k", "p"):
+        (out / d).mkdir()
+        for f in (cadastre.OUT / d).iterdir():
+            link(f, out / d / f.name)
     for j in jobs:
         j.result()
     db.close()

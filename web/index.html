@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2317694a' d='M8 1 1 7v8h5v-5h4v5h5V7z'/%3E%3C/svg%3E">
 <title>Nekustamā īpašuma darījumi Latvijā</title>
 <script>try { const v = localStorage.getItem("theme"); if (v) document.documentElement.dataset.theme = v; } catch {}</script>
 <style>
@@ -59,13 +60,17 @@ details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; curs
 .langs [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; } #theme { border-radius: 8px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; } .stats > div { padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .big { font-size: 28px; font-weight: 650; line-height: 1.35; font-variant-numeric: tabular-nums; }
-#mapbox { height: 340px; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } #map { height: 100%; z-index: 0; font: inherit; }
+#mapbox { height: 400px; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } #map { height: 100%; z-index: 0; font: inherit; }
 .leaflet-popup-content { font-size: 14px; } .leaflet-popup-content p { margin: 0 0 6px; } .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--text); }
 .leaflet-popup-content button, .plain { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 20px 0 0; border-bottom: 1px solid var(--line); }
 .tabs button { padding: 8px 0; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; cursor: pointer; color: var(--muted); font-weight: 600; }
 .tabs [aria-selected=true] { color: var(--text); border-color: var(--accent); }
 .card { padding: 18px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.card h2 + dl { margin-top: 10px; } .card ul { margin: 0 0 10px; padding-left: 20px; } .card > h3:first-of-type { margin-top: 20px; }
+#mapbox { position: relative; } #mapbox.wide { height: 82dvh; } .leaflet-control-layers { background: var(--card) !important; color: var(--text) !important; } .leaflet-control-layers label { font-weight: 400; margin: 0; } .leaflet-control-layers input { width: auto; height: auto; }
+.leaflet-control-layers .leaflet-control-layers-toggle { width: auto !important; height: auto !important; padding: 5px 12px; background: none; color: var(--text); text-decoration: none; font-size: 14px; }
+.wide-btn { padding: 6px 10px; border: 0; border-radius: 4px; background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; box-shadow: 0 1px 5px #0006; }
 .inputs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; } .inputs > div { flex: 0 1 180px; }
 .scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th, td { padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } th { font-size: 13px; color: var(--muted); } tr + tr td, tbody tr td { border-top: 1px solid var(--line); }
@@ -107,7 +112,7 @@ th:first-child, td:first-child { text-align: left; white-space: normal; } tbody 
   <footer class="muted" id="foot"></footer>
 </main>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
-<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="prices.js"></script>
+<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="layers.js"></script><script src="prices.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -178,8 +183,9 @@ function labels() {
   document.title = $("h1").textContent = t("Сделки с недвижимостью Латвии", "Nekustamā īpašuma darījumi Latvijā", "Property sales in Latvia");
   document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang == lang));
   themeLabel();
-  $("lq").textContent = t("Адрес", "Adrese", "Address");
+  $("lq").textContent = t("Адрес или кадастровый номер", "Adrese vai kadastra numurs", "Address or cadastral number");
   $("q").placeholder = t("Например", "Piemēram", "For example") + ": Brīvības iela 40, Rīga";
+  if (map) Layers.labels();
   $("lp").textContent = t("Период", "Periods", "Period");
   const periods = t(["1 месяц", "3 месяца", "6 месяцев", "1 год", "3 года", "5 лет"], ["1 mēnesis", "3 mēneši", "6 mēneši", "1 gads", "3 gadi", "5 gadi"], ["1 month", "3 months", "6 months", "1 year", "3 years", "5 years"]);
   [...$("p").options].forEach((o, i) => o.textContent = periods[i]);
@@ -217,7 +223,7 @@ const fail = e => say(ERR[e.message] || [e.message, e.message, e.message], "bad"
 const withFlat = (std, flat) => flat ? std.replace(/^([^,]*)/, (_, h) => `${h} - ${flat}`) : std;
 function closeList() { $("list").hidden = true; active = -1; $("q").setAttribute("aria-expanded", false); $("q").removeAttribute("aria-activedescendant"); }
 function draw() {
-  $("list").innerHTML = items.map((i, k) => `<li id="o${k}" role="option" data-k="${k}" aria-selected="${k == active}">${esc(withFlat(i.std, i.flat_ok && i.flat))}${
+  $("list").innerHTML = items.map((i, k) => `<li id="o${k}" role="option" data-k="${k}" aria-selected="${k == active}">${i.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(i.std, i.flat_ok && i.flat))}${
     i.old ? `<div class="muted">${t("Прежнее название", "Iepriekšējais nosaukums", "Former name")}: ${esc(i.old)}</div>` : ""}${
     i.flat_ok ? "" : `<div class="muted">${esc(t(`Помещения ${i.flat} в реестре нет, покажу весь дом`, `Telpu grupas ${i.flat} reģistrā nav, rādīšu visu ēku`, `No unit ${i.flat} in the register, the whole building will be shown`))}</div>`}</li>`).join("");
   $("list").hidden = !items.length; $("q").setAttribute("aria-expanded", !!items.length);
@@ -226,6 +232,7 @@ function draw() {
 function choose(i) {
   chosen = i.flat_ok ? i : { ...i, flat: "", flat_ok: true };
   seq++; clearTimeout(timer); $("q").value = withFlat(chosen.std, chosen.flat); closeList();
+  if (chosen.cad) return say(["Участок есть в кадастре.", "Zemes vienība ir kadastrā.", "This parcel is in the cadastre."], "ok");
   say(["Адрес есть в Государственном реестре адресов.", "Adrese ir Valsts adrešu reģistrā.", "This address is in the State Address Register."], "ok");
 }
 async function lookup() {
@@ -264,7 +271,7 @@ $("f").onsubmit = async e => {
       }
       choose(exact[0]);
     }
-    await search(chosen.id, chosen.flat);
+    await (chosen.cad ? searchParcel(chosen.cad) : search(chosen.id, chosen.flat));
   } catch (err) { fail(err); } finally { $("go").disabled = false; }
 };
 async function search(addr, flat) {
@@ -272,9 +279,19 @@ async function search(addr, flat) {
   filter = ""; res.addr = +addr; res.link = new URLSearchParams({ addr, flat, period: $("p").value }); history.replaceState(null, "", "?" + res.link);
   show(); Near.load(res).catch(() => {});
 }
-async function openAddress(addr) {                         // переход к соседнему дому с карты или из списка
-  try { await search(addr, ""); } catch (e) { return fail(e); }
-  chosen = { id: addr, std: res.address.std, flat: "", flat_ok: true }; $("q").value = chosen.std;
+async function searchParcel(cad) {
+  const link = new URLSearchParams({ parcel: cad, period: $("p").value });
+  res = await api("parcel", { cad, period: $("p").value }); res.link = link;
+  filter = ""; history.replaceState(null, "", "?" + link); if (!res.deals.length && tab == "deals") tab = "house";
+  show(); Near.load(res).catch(() => {});
+}
+async function openParcel(cad) {
+  try { await searchParcel(cad); } catch (e) { return fail(e); }
+  chosen = { cad, std: cad, flat: "", flat_ok: true }; $("q").value = cad; message = () => ""; $("msg").textContent = ""; $("out").scrollIntoView({ block: "start" });
+}
+async function openAddress(addr, flat = "") {                         // переход к соседнему дому с карты или из списка
+  try { await search(addr, flat); } catch (e) { return fail(e); }
+  chosen = { id: addr, std: res.address.std, flat, flat_ok: true }; $("q").value = withFlat(chosen.std, flat);
   message = () => ""; $("msg").textContent = ""; $("out").scrollIntoView({ block: "start" });
 }
 
@@ -297,10 +314,11 @@ function stats(list) {
     <div><p class="muted">${t("Средняя сумма сделки", "Vidējā darījuma summa", "Average deal amount")}</p><p class="big">${eur(a.deal, 0)}</p><p class="muted">${t("По всем сделкам в списке", "Visi sarakstā esošie darījumi", "Based on all deals in the list")}: ${n(list.length)}</p></div></div>`;
 }
 let tab = "deals";
-const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка и сделки рядом", "Novērtējums un darījumi tuvumā", "Estimate and nearby deals"], render: () => Near.render($("panel")) } };
+const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка и сделки рядом", "Novērtējums un darījumi tuvumā", "Estimate and nearby deals"], render: () => Near.render($("panel")) },
+  house: { name: ["Дом и земля", "Ēka un zeme", "Building and land"], render: () => House.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
 function show() {
   const a = res.address;
-  $("out").innerHTML = `<h2>${esc(withFlat(a.std, a.flat))}</h2><div id="mapbox" hidden></div>
+  $("out").innerHTML = `<h2>${a.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(a.std, a.flat))}</h2><div id="mapbox" hidden></div>
     <div class="tabs" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k == tab}">${t(...v.name)}</button>`).join("")}</div><div id="panel" role="tabpanel"></div>`;
   TABS[tab].render(); drawMap(a);
 }
@@ -359,9 +377,10 @@ async function drawMap(a) {
     map.attributionControl.setPrefix(false);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
     pin = L.circleMarker([a.lat, a.lon], { radius: 10, weight: 3, color: "#fff", fillColor: "#c8321a", fillOpacity: 1 }).addTo(map);
+    Layers.setup();
   }
   map.invalidateSize(false);
-  if (map.shown != a) { map.shown = a; map.setView([a.lat, a.lon], 16, { animate: false }); pin.setLatLng([a.lat, a.lon]).bringToFront(); }
+  if (map.shown != a) { map.shown = a; map.setView([a.lat, a.lon], 17, { animate: false }); Layers.moved(); pin.setLatLng([a.lat, a.lon]).bringToFront(); }
   Near.draw();
   mapEl.setAttribute("role", "region"); mapEl.setAttribute("aria-label", t("Карта", "Karte", "Map"));
 }
@@ -386,7 +405,7 @@ const CAD = () => t("Кадастровое обозначение", "Kadastra a
 const building = r => [[CAD(), r.BuiCadNr], [USAGE(), use(r.BuiUtCode, r.BuiUtKind)], [SHARE(), frac(r.BuiShareParts, r.BuiNrOfShares)],
   [t("Общая площадь", "Kopplatība", "Total area"), m2(r.BuiTotalArea)], [t("Площадь застройки", "Apbūves laukums", "Footprint"), m2(r.BuiConstrArea)], [t("Объём", "Būvtilpums", "Volume"), r.BuiVolume && n(r.BuiVolume) + t(" м³", " m³", " m³")],
   [t("Надземных этажей", "Virszemes stāvi", "Floors above ground"), r.BuiGroundFloor], [t("Подземных этажей", "Pazemes stāvi", "Floors below ground"), r.UndergrFloors], [t("Год ввода в эксплуатацию", "Ekspluatācijas uzsākšanas gads", "Year commissioned"), r.BuiExploitYear],
-  [t("Материал наружных стен", "Ārsienu materiāls", "Outer wall material"), r.MaterialKind], [t("Физический износ", "Fiziskais nolietojums", "Physical wear"), wear(r.Deprecation)],
+  [t("Материал наружных стен", "Ārsienu materiāls", "Outer wall material"), House.material(r.MaterialKind)], [t("Физический износ", "Fiziskais nolietojums", "Physical wear"), wear(r.Deprecation)],
   [t("Вспомогательные помещения квартир", "Dzīvokļu palīgtelpas", "Auxiliary rooms of flats"), m2(r.FlatAuxArea)], [t("Наружные помещения квартир", "Dzīvokļu ārtelpas", "Outdoor areas of flats"), m2(r.FlatOuterArea)],
   [t("Нежилые внутренние помещения", "Nedzīvojamās iekštelpas", "Non-residential indoor area"), m2(r.NonLivIntArea)], [t("Нежилые наружные помещения", "Nedzīvojamās ārtelpas", "Non-residential outdoor area"), m2(r.NonLivOuterArea)]];
 const unit = r => [[t("Адрес", "Adrese", "Address"), r.Std], [CAD(), r.PregCadNr], [USAGE(), use(r.PregUtCode)], [SHARE(), frac(r.PregShareParts, r.PregNrOfShares)], [t("Площадь помещений", "Telpu grupas platība", "Unit area"), m2(r.PregTotalArea)],
@@ -431,6 +450,9 @@ async function boot() {
   if (u.get("addr")) {
     if (u.get("period")) $("p").value = u.get("period");
     try { await search(u.get("addr"), u.get("flat") || ""); chosen = { id: u.get("addr"), std: res.address.std, flat: u.get("flat") || "", flat_ok: true }; $("q").value = withFlat(chosen.std, chosen.flat); } catch (e) { fail(e); }
+  } else if (u.get("parcel")) {
+    if (u.get("period")) $("p").value = u.get("period");
+    await openParcel(u.get("parcel"));
   } else if ($("q").value) $("q").oninput();
 }
 boot();

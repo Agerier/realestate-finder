@@ -84,8 +84,26 @@ const Data = (() => {
     return head.every((t, i) => q[i] == t) && q.every(t => full.includes(t));
   }
 
+  /* Кадастр: группа - первые 7 цифр обозначения */
+  const groups = () => load("p/index"), shapes = g => load("p/" + g), limitNames = () => load("k/names");
+  async function cadastre(codes) {
+    const out = { p: {}, b: {}, o: {} }, have = await groups();
+    for (const body of await Promise.all([...new Set(codes.map(c => c.slice(0, 7)))].filter(g => have[g]).map(g => load("k/" + g)))) for (const k in out) Object.assign(out[k], body[k]);
+    return out;
+  }
+  async function address(id) { const b = await building(id); return b && { id, std: b[4] }; }
+  async function findCadastre(code) {
+    const kad = await cadastre([code]), b = kad.b[code.slice(0, 14)], p = kad.p[code.slice(0, 11)], items = [];
+    for (const h of [...new Set([...(code.length > 11 && b?.h || []), ...(code.length == 11 && p?.h || [])])].slice(0, 6)) { const a = await address(h); if (a) items.push({ ...a, flat: "", flat_ok: true, old: "", exact: false }); }
+    if (p) items.push({ cad: code.slice(0, 11), std: code.slice(0, 11), flat: "", flat_ok: true, old: "", exact: true });
+    else if (code.length == 11) for (const [k, x] of Object.entries(kad.p)) if (x.o == code && items.length < LIMIT) items.push({ cad: k, std: k, flat: "", flat_ok: true, old: "", exact: false });
+    return items;
+  }
+
   async function suggest({ q }) {
     q = q.replace(/\s+/g, " ").trim().slice(0, 200);
+    const code = q.replace(/[\s-]/g, "");
+    if (/^\d{11}(\d{3}){0,2}$/.test(code)) return { items: await findCadastre(code) };
     const m = FLAT.exec(q);
     let flat = "", items = [], text = "";
     if (m) {
@@ -119,14 +137,27 @@ const Data = (() => {
   async function deals({ addr, flat, period }) {
     const b = await building(addr);
     if (!b || !PERIODS[period]) throw Error("link");
+    return { address: { std: b[4], lat: b[0], lon: b[1], flat, units: b[5], houses: b[6], parcels: b[7], projects: b[8] }, ...select(b[3], flat, period) };
+  }
+  function select(rows, flat, period) {
     const from = periodStart(meta.data_end, PERIODS[period]), to = meta.data_end, seen = new Map();
-    for (const row of b[3]) {
+    for (const row of rows) {
       const d = Object.fromEntries(meta.summary.map((k, i) => [k, row[i]]));
       if (d.date < from || d.date > to || (flat && d.flat != flat) || seen.has(d.id)) continue;
       seen.set(d.id, d);
       opened.set(d.id, { ...d, raw: row.at(-1) });
     }
-    return { address: { std: b[4], lat: b[0], lon: b[1], flat }, from, to, deals: [...seen.values()] };
+    return { from, to, deals: [...seen.values()] };
+  }
+  /* Участок по кадастровому обозначению: здесь видны и сделки, у которых в источнике нет адреса */
+  async function parcel({ cad, period }) {
+    const kad = await cadastre([cad]);
+    if (!kad.p[cad] || !PERIODS[period]) throw Error("link");
+    const g = cad.slice(0, 7), shape = (await shapes(g))[0].find(r => r[0] == cad), pts = [];
+    if (shape) { let y = 0, x = 0; for (let i = 0; i < shape[1].length; i += 2) pts.push([y += shape[1][i], x += shape[1][i + 1]]); }
+    const mid = i => pts.length ? (Math.min(...pts.map(p => p[i])) + Math.max(...pts.map(p => p[i]))) / 2e6 : null;
+    const rows = (await load("m/index")).includes(g) ? (await load("m/" + g))[cad] || [] : [];
+    return { address: { std: cad, cad, lat: mid(0), lon: mid(1), flat: "", houses: [], parcels: [cad], projects: [] }, ...select(rows, "", period) };
   }
 
   async function deal({ id }) {
@@ -136,12 +167,20 @@ const Data = (() => {
 
   /* Сделки в радиусе от точки: загружаются только клетки, которые круг задевает */
   const CELL = [0.04, 0.08];
-  async function near({ lat, lon, radius }) {
-    const dy = radius / 111000, dx = dy / Math.cos(lat * Math.PI / 180), names = [], have = new Set(await load("g/index"));
+  async function cells(dir, { lat, lon, radius }) {
+    const dy = radius / 111000, dx = dy / Math.cos(lat * Math.PI / 180), names = [], have = new Set(await load(dir + "/index"));
     for (let y = Math.floor((lat - dy) / CELL[0]); y <= Math.floor((lat + dy) / CELL[0]); y++)
       for (let x = Math.floor((lon - dx) / CELL[1]); x <= Math.floor((lon + dx) / CELL[1]); x++) if (have.has(`${y}_${x}`)) names.push(`${y}_${x}`);
+    return Promise.all(names.map(k => load(dir + "/" + k)));
+  }
+  async function sites({ lat, lon, radius }) {
+    const rows = (await cells("c", { lat, lon, radius })).flat().map(([y, x, no, name, kind, stage, date, where]) => ({ lat: y, lon: x, no, name, kind, stage, date, where, m: Estimate.distance(lat, lon, y, x) }));
+    const seen = new Set();                                 // у одной стройки бывает много объектов, берётся ближайший
+    return rows.filter(s => s.m <= radius).sort((a, b) => a.m - b.m).filter(s => !seen.has(s.no) && seen.add(s.no));
+  }
+  async function near({ lat, lon, radius }) {
     const out = [];
-    for (const [houses, list] of await Promise.all(names.map(k => load("g/" + k)))) {
+    for (const [houses, list] of await cells("g", { lat, lon, radius })) {
       const at = houses.map(([addr, lat2, lon2, std]) => ({ addr, lat: lat2, lon: lon2, std, m: Estimate.distance(lat, lon, lat2, lon2) }));
       for (const [h, id, date, obj, amount, price_m2, area, year, flat, partial] of list)
         if (at[h].m <= radius) out.push({ ...at[h], id, date, obj, amount, price_m2, area, year, flat, partial });
@@ -152,10 +191,10 @@ const Data = (() => {
   /* Что известно о квартире или доме из прошлых сделок: площадь и год */
   async function known({ addr, flat }) {
     const b = await building(addr), rows = b[3].map(r => Object.fromEntries(meta.summary.map((k, i) => [k, r[i]]))).filter(d => d.obj == "Dz");
-    return { flats: b[2].length, area: flat ? rows.find(d => d.flat == flat && d.area)?.area : null, year: +String(rows.find(d => d.year)?.year || "").slice(0, 4) || null };
+    return { flats: b[2].length, area: flat ? rows.find(d => d.flat == flat && d.area)?.area || b[5][flat]?.[1] : null, year: +String(rows.find(d => d.year)?.year || "").slice(0, 4) || null };
   }
   const stats = () => load("stats");
 
-  return { status, suggest, deals, deal, near, known, stats, setBase: b => base = b };
+  return { status, suggest, deals, deal, parcel, near, known, stats, sites, groups, shapes, cadastre, limitNames, address, setBase: b => base = b };
 })();
 if (typeof module != "undefined") module.exports = Data;

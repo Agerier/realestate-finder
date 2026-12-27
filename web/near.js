@@ -10,7 +10,7 @@ const Near = (() => {
     const my = ++seq, a = res.address;
     owner = res; deals = []; info = null; area = year = "";
     if (a.lat == null) return refresh();
-    const [d, k] = await Promise.all([Data.near({ lat: a.lat, lon: a.lon, radius: 2000 }), Data.known({ addr: res.addr, flat: a.flat })]);
+    const [d, k] = await Promise.all([Data.near({ lat: a.lat, lon: a.lon, radius: 2000 }), a.cad ? { flats: 0 } : Data.known({ addr: res.addr, flat: a.flat })]);
     if (my != seq) return;
     deals = d; info = k; area = k.area || ""; year = k.year || "";
     refresh();
@@ -20,16 +20,17 @@ const Near = (() => {
   /* --- точки на карте --- */
   function draw() {
     if (!map || !owner || res != owner) return;
-    if (layer) layer.remove();
+    layer ??= L.layerGroup(); layer.clearLayers();
     const houses = new Map();
     for (const d of inPeriod()) if (d.addr != owner.addr) (houses.get(d.addr) || houses.set(d.addr, []).get(d.addr)).push(d);
-    layer = L.layerGroup([...houses.values()].map(list => {
+    for (const list of houses.values()) {
       const h = list[0];
-      return L.circleMarker([h.lat, h.lon], { radius: Math.min(5 + Math.sqrt(list.length), 11), weight: 2, color: "#fff", fillColor: "#17694a", fillOpacity: .9 })
-        .bindPopup(() => popup(h, list), { maxWidth: 280 });
-    })).addTo(map);
-    pin.bringToFront();
+      L.circleMarker([h.lat, h.lon], { radius: Math.min(5 + Math.sqrt(list.length), 11), weight: 2, color: "#fff", fillColor: "#17694a", fillOpacity: .9 })
+        .bindPopup(() => popup(h, list), { maxWidth: 280 }).addTo(layer);
+    }
+    if (map.hasLayer(pin)) pin.bringToFront();
   }
+  const dots = () => layer ??= L.layerGroup();
   function popup(h, list) {
     const el = document.createElement("div");
     el.innerHTML = `<p><b>${esc(h.std)}</b></p>${list.slice(0, 4).map(d => `<p>${day(d.date)} · ${esc(pick(OBJ, d.obj))}${d.flat ? " " + esc(d.flat) : ""}<br><b>${eur(d.amount, 0)}</b>${d.price_m2 ? ` · ${eur(d.price_m2, d.price_m2 < 100 ? 2 : 0)}/m²` : ""}</p>`).join("")}
@@ -84,5 +85,5 @@ const Near = (() => {
       showEstimate();
     }
   }
-  return { load, draw, render };
+  return { load, draw, dots, render };
 })();

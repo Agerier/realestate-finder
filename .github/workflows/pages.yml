@@ -13,7 +13,7 @@ concurrency: pages
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -23,6 +23,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python update_data.py
+      - run: python web/cadastre.py
       - run: python web/build_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
