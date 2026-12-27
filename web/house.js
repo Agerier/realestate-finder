@@ -85,7 +85,7 @@ const House = (() => {
 
   /* --- границы на карте --- */
   const drawn = new Map(); let group = null, canvas = null, index = null, marks = null, busy = 0;
-  const HUE = "#b4460f";
+  const HUE = "#7d6a55", OWN = "#0f8a5f";
   function rings(list) { return list.map(r => { const out = []; let y = 0, x = 0; for (let i = 0; i < r.length; i += 2) { y += r[i]; x += r[i + 1]; out.push([y / 1e6, x / 1e6]); } return out; }); }
   async function outline() {
     if (!group || !map.hasLayer(group) || map.getZoom() < 16) { group?.clearLayers(); drawn.clear(); return; }
@@ -101,7 +101,12 @@ const House = (() => {
       const p = L.polygon(rings(list), { ...style, fillOpacity: kind ? .22 : 0.01, weight: kind ? .8 : 1.4 });
       p.bindPopup("…", { maxWidth: Math.min(280, map.getSize().x - 110), minWidth: 190, autoPanPaddingTopLeft: [58, 12] }).on("popupopen", async e => e.popup.setContent(await info(code))); drawn.set(code, p); group.addLayer(p);
     }
-    for (const [code, p] of drawn) if (!keep.has(code)) { group.removeLayer(p); drawn.delete(code); }
+    const own = new Set([...(res?.address.houses || []), ...(res?.address.parcels || [])]);   // выбранный адрес выделен цветом
+    for (const [code, p] of drawn) {
+      if (!keep.has(code)) { group.removeLayer(p); drawn.delete(code); continue; }
+      const mine = own.has(code), house = code.length == 14; if (p.mine == mine) continue;
+      p.mine = mine; p.setStyle({ color: mine ? OWN : HUE, fillColor: mine ? OWN : HUE, weight: mine ? 2.5 : house ? .7 : 1, opacity: mine ? 1 : .7, fillOpacity: mine ? (house ? .45 : .1) : house ? .16 : .01 }); if (mine) p.bringToFront();
+    }
   }
   async function info(code) {                              // окно получает готовый текст: тогда карта сама сдвигается под его размер
     const el = document.createElement("div");

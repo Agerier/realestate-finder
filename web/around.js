@@ -50,7 +50,7 @@ const Around = (() => {
     let list = group(near).filter(s => s.m <= radius); const far = radius > STOP; if (far) list = list.slice(0, 1);
     const base = await Data.around(), train = base.trains.map(r => ({ r, m: Estimate.distance(a.lat, a.lon, r[0], r[1]) })).sort((x, y) => x.m - y.m)[0];
     const row = s => line(s.m, `<b>${esc(s.name)}</b><br>${modes(s)}`);
-    return `<div class="card"><h2>${t("Остановки", "Pieturas", "Stops")}</h2>` +
+    return `<div class="card dist"><h2>${t("Остановки", "Pieturas", "Stops")}</h2>` +
       (list.length ? (far ? `<p class="muted">${t("В радиусе 700 м остановок нет, показана ближайшая.", "700 m rādiusā pieturu nav, parādīta tuvākā.", "No stops within 700 m, the nearest one is shown.")}</p>` : "") + `<dl>${list.slice(0, 8).map(row).join("")}</dl>${more(list.slice(8).map(row))}` : `<p>${t("В радиусе 10 км остановок нет.", "10 km rādiusā pieturu nav.", "No stops within 10 km.")}</p>`) +
       (train && train.m < 30000 ? `<h3>${t("Ближайшая станция поезда", "Tuvākā dzelzceļa stacija", "Nearest railway station")}</h3><dl>${row(group([train])[0])}</dl>` : "") +
       `<p class="muted">${t("Отправления посчитаны за обычную среду, во все стороны вместе.", "Atiešanas saskaitītas parastā trešdienā, visos virzienos kopā.", "Departures are counted for a regular Wednesday, all directions together.")}${base.missing.length ? " " + t("Сейчас нет расписания: ", "Pašlaik nav saraksta: ", "Timetable currently missing: ") + esc(base.missing.join(", ")) + "." : ""}${dated(base.old)}</p></div>`;
@@ -63,7 +63,7 @@ const Around = (() => {
       for (const r of all) if (r[4] == kind) { const m = Estimate.distance(a.lat, a.lon, r[0], r[1]), old = best.get(r[7]); if (!old || m < old.m) best.set(r[7], { r, m }); }
       const sorted = [...best.values()].sort((x, y) => x.m - y.m), near = sorted.filter(x => x.m <= k.radius), list = near.length ? near : sorted.slice(0, 1);
       const row = ({ r, m }) => line(m, `<b lang="lv">${esc(r[2])}</b><br>${esc(typeName(r[3]))} <span class="muted" lang="lv">${esc(r[5])}</span>${site(r[6]) ? `<br><a href="${esc(site(r[6]))}" target="_blank" rel="noopener noreferrer">${t("Сайт", "Tīmekļvietne", "Website")}</a>` : ""}`);
-      return `<div class="card"><h2>${t(...k.name)}</h2>${near.length ? "" : `<p class="muted">${t(`В радиусе ${metres(k.radius)} нет, показано ближайшее.`, `${metres(k.radius)} rādiusā nav, parādīta tuvākā.`, `None within ${metres(k.radius)}, the nearest is shown.`)}</p>`}<dl>${list.slice(0, 5).map(row).join("")}</dl>${more(list.slice(5).map(row))}</div>`;
+      return `<div class="card dist"><h2>${t(...k.name)}</h2>${near.length ? "" : `<p class="muted">${t(`В радиусе ${metres(k.radius)} нет, показано ближайшее.`, `${metres(k.radius)} rādiusā nav, parādīta tuvākā.`, `None within ${metres(k.radius)}, the nearest is shown.`)}</p>`}<dl>${list.slice(0, 5).map(row).join("")}</dl>${more(list.slice(5).map(row))}</div>`;
     }).join("");
   }
   async function render(el) {
