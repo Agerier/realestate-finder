@@ -1,0 +1,31 @@
+name: Сборка и публикация сайта
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 11,15 * *" # VZD обновляет данные около 10-го числа; 15-е - на случай праздников
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python update_data.py
+      - run: python web/build_site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
