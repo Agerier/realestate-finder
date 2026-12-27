@@ -258,6 +258,12 @@ def build():
 
     for name in ("index.html", *(p.name for p in WEB.glob("*.js"))):
         shutil.copy(WEB / name, DIST / name)
+    # версия в ссылках: иначе браузер после обновления смешивает старые скрипты из кэша с новыми
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    page, count = re.subn(r'(<script src="\w+\.js)"', rf'\1?v={version}"', page)
+    if count != len(list(WEB.glob("*.js"))):
+        raise RuntimeError(f"Скриптов на странице {count}, а файлов {len(list(WEB.glob('*.js')))}")
+    (DIST / "index.html").write_text(page, encoding="utf-8")
     shutil.copytree(WEB / "vendor", DIST / "vendor", dirs_exist_ok=True)
     # meta.json пишется последним: до этого момента страница работает со старой версией
     (DIST / "meta.json").write_text(json.dumps({
