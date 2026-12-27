@@ -99,6 +99,7 @@ def build():
 
     for name in ("index.html", "data.js"):
         shutil.copy(WEB / name, DIST / name)
+    shutil.copytree(WEB / "vendor", DIST / "vendor", dirs_exist_ok=True)
     # meta.json пишется последним: до этого момента страница работает со старой версией
     (DIST / "meta.json").write_text(json.dumps({
         "version": version, "data_end": meta["data_end"], "deals": int(meta["deals"]),

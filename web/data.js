@@ -4,15 +4,15 @@ const Data = (() => {
   // «iela 13A - 52», «"Muiža" - 1», «iela 13 dz. 5», «iela 13 кв. 5»; но не «33 k-2» и не «LV-1010»
   const FLAT = /(?:(?<=\d)|(?<=\d[A-Za-z])|(?<="))\s*[-–]\s*([\p{L}\p{N}_]+)|[\s,]+(?:dz|dzīv|dzīvoklis|kv|кв)\.?\s*(\d+[\p{L}\p{N}_]*)/iu;
   const LETTER = /(\d)\s+([A-Za-z])(?=\s*(?:,|$))/g;
-  let meta, base = "";
+  let meta, base = "";   // тексты ошибок (net, load, old, link) - в index.html
 
   const fold = s => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   const tokens = s => fold(s).replace(/\bk\s*-\s*(?=\d)/g, "k").match(/[\p{L}\p{N}]+/gu) || [];
 
   async function get(path, opts) {
     let r;
-    try { r = await fetch(base + path, opts); } catch { throw Error("Нет связи. Проверьте интернет и попробуйте ещё раз."); }
-    if (!r.ok) throw Error("Не удалось загрузить данные. Обновите страницу.");
+    try { r = await fetch(base + path, opts); } catch { throw Error("net"); }
+    if (!r.ok) throw Error("load");
     return r;
   }
   const cache = new Map();
@@ -22,7 +22,7 @@ const Data = (() => {
         const buf = await (await get(`d/${meta.version}/${path}.bin`)).arrayBuffer(), b = new Uint8Array(buf);
         // некоторые хостинги распаковывают gzip сами
         if (b[0] != 0x1f || b[1] != 0x8b) return JSON.parse(new TextDecoder().decode(buf));
-        if (!globalThis.DecompressionStream) throw Error("Браузер слишком старый. Обновите его, чтобы пользоваться сайтом.");
+        if (!globalThis.DecompressionStream) throw Error("old");
         return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
       })();
       cache.set(path, p);
@@ -117,7 +117,7 @@ const Data = (() => {
   const opened = new Map();
   async function deals({ addr, flat, period }) {
     const b = await building(addr);
-    if (!b || !PERIODS[period]) throw Error("Адрес из ссылки не найден. Введите его заново.");
+    if (!b || !PERIODS[period]) throw Error("link");
     const from = periodStart(meta.data_end, PERIODS[period]), to = meta.data_end, seen = new Map();
     for (const row of b[3]) {
       const d = Object.fromEntries(meta.summary.map((k, i) => [k, row[i]]));

@@ -1,14 +1,16 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="lv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Сделки с недвижимостью Латвии</title>
+<title>Nekustamā īpašuma darījumi Latvijā</title>
+<script>try { const v = localStorage.getItem("theme"); if (v) document.documentElement.dataset.theme = v; } catch {}</script>
 <style>
 :root { color-scheme: light dark;
   --bg: light-dark(#f4f5f3, #151816); --card: light-dark(#fff, #1e2320); --text: light-dark(#1b211d, #e8ece9);
   --muted: light-dark(#5d6861, #a0aba4); --line: light-dark(#dbe0dc, #343b37); --accent: light-dark(#17694a, #6ecba2);
   --on-accent: light-dark(#fff, #10231a); --soft: light-dark(#e6f0eb, #22362d); --bad: light-dark(#a8321f, #f39a88); }
+[data-theme=light] { color-scheme: light; } [data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
 main { max-width: 940px; margin: 0 auto; padding: 40px 20px 60px; }
@@ -42,7 +44,7 @@ input, select { width: 100%; height: 48px; padding: 0 14px; background: var(--ca
 .empty { padding: 28px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
 footer p + p { margin-top: 8px; }
-dialog { width: min(680px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 24px 28px 40px; border: 0; background: var(--card); color: var(--text); overflow: auto; }
+dialog { width: min(680px, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 24px 28px 40px; border: 0; background: var(--card); color: var(--text); overflow: auto; }
 dialog::backdrop { background: #0007; }
 .top { display: flex; gap: 16px; justify-content: space-between; align-items: start; }
 .x { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; font-size: 18px; }
@@ -51,85 +53,175 @@ dialog::backdrop { background: #0007; }
 dl { display: grid; grid-template-columns: minmax(130px, 42%) 1fr; margin: 0; font-size: 15px; }
 dt, dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } dt { color: var(--muted); padding-right: 12px; }
 details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; cursor: pointer; } details dl { padding: 0 0 12px 16px; }
+.tools { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 20px; }
+.tools button { height: 36px; padding: 0 12px; border: 1px solid var(--line); background: var(--card); font-size: 14px; cursor: pointer; }
+.langs { display: flex; } .langs button { margin-left: -1px; } .langs button:first-child { border-radius: 8px 0 0 8px; } .langs button:last-child { border-radius: 0 8px 8px 0; }
+.langs [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; } #theme { border-radius: 8px; }
+.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 16px 0; }
+.stats { display: grid; gap: 12px; } .stats > div { padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.big { font-size: 28px; font-weight: 650; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#mapbox { min-height: 260px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } #map { height: 100%; min-height: 260px; z-index: 0; font: inherit; }
+.leaflet-container a { color: #17694a; }
 @media (max-width: 640px) { main { padding-top: 24px; } h1 { font-size: 25px; } form { grid-template-columns: 1fr; }
   .deal { grid-template-columns: 1fr auto; padding: 12px 14px; } .deal .d { grid-column: 1 / -1; } dialog { padding: 18px 18px 40px; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Сделки с недвижимостью Латвии</h1>
-  <p class="muted" id="fresh">Проверяю данные…</p>
+  <div class="tools">
+    <div class="langs" role="group" aria-label="Valoda / Язык / Language">
+      <button data-lang="lv" lang="lv" title="Latviešu">LV</button><button data-lang="ru" lang="ru" title="Русский">RU</button><button data-lang="en" lang="en" title="English">EN</button>
+    </div>
+    <button id="theme"></button>
+  </div>
+  <h1 id="h1"></h1>
+  <p class="muted" id="fresh"></p>
   <form id="f" autocomplete="off">
     <div class="field">
-      <label for="q">Адрес</label>
-      <input id="q" placeholder="Например: Brīvības iela 40, Rīga" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-describedby="msg" spellcheck="false">
+      <label for="q" id="lq"></label>
+      <input id="q" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-describedby="msg" spellcheck="false">
       <ul id="list" role="listbox" hidden></ul>
     </div>
     <div>
-      <label for="p">Период</label>
-      <select id="p"><option value="1m">1 месяц</option><option value="3m">3 месяца</option><option value="6m">6 месяцев</option><option value="1y" selected>1 год</option><option value="3y">3 года</option><option value="5y">5 лет</option></select>
+      <label for="p" id="lp"></label>
+      <select id="p"><option value="1m"><option value="3m"><option value="6m"><option value="1y" selected><option value="3y"><option value="5y"></select>
     </div>
-    <button class="go" id="go">Найти сделки</button>
+    <button class="go" id="go"></button>
   </form>
-  <p id="msg" class="muted" role="status">Можно без латышских букв. Чтобы найти одну квартиру, добавьте её номер: Kalna iela 13A - 52.</p>
-  <section id="out" aria-live="polite"></section>
-  <footer class="muted">
-    <p>Источник: открытые данные Земельной службы Латвии (VZD) о сделках купли-продажи, зарегистрированных в земельной книге, и Государственный реестр адресов. <a href="https://data.gov.lv/dati/dataset/darijumi-ar-telpu-grupam" target="_blank" rel="noopener">data.gov.lv</a>, лицензия CC BY 4.0. Обновляются раз в месяц.</p>
-    <p>Имён сторон, дарений, наследства и ипотек в открытых данных нет. Их можно посмотреть только в самой <a href="https://www.zemesgramata.lv" target="_blank" rel="noopener">земельной книге</a> по кадастровому номеру.</p>
-  </footer>
+  <p id="msg" class="muted" role="status"></p>
+  <section id="out"></section>
+  <footer class="muted" id="foot"></footer>
 </main>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <script src="data.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const n = (v, d = 0) => Number(v).toLocaleString("ru-RU", { maximumFractionDigits: d });
-const eur = v => n(v, 2) + " €", day = s => s.split("-").reverse().join(".");
-const plural = (k, a, b, c) => k + " " + (k % 10 == 1 && k % 100 != 11 ? a : k % 10 > 1 && k % 10 < 5 && (k % 100 < 12 || k % 100 > 14) ? b : c);
 const api = (name, args) => Data[name](args);
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-const OBJ = { Dz: "Квартира", T: "Нежилое помещение", ZE: "Дом с землёй", E: "Здание без земли", IB: "Инженерное сооружение", EIB: "Здание и сооружения", ZEIB: "Земля, здание и сооружения", ZIB: "Земля и сооружения", Z: "Земля" };
-const GROUP = d => d.obj == "Dz" ? "Квартиры" : d.src == "tg" ? "Нежилые помещения" : d.src == "zv" ? "Земля" : "Дома и здания";
-const USE = { 1110: "Одноквартирный дом", 1121: "Двухквартирный дом", 1122: "Дом на три и более квартир", 1130: "Общежитие", 1211: "Гостиница или общепит", 1212: "Временное жильё", 1220: "Офисы", 1230: "Торговля", 1241: "Связь, вокзалы, терминалы", 1242: "Гаражи", 1251: "Производство", 1252: "Склады, резервуары", 1261: "Массовые мероприятия", 1262: "Музеи и библиотеки", 1263: "Образование и наука", 1264: "Здравоохранение", 1265: "Спорт", 1271: "Сельскохозяйственное здание", 1274: "Прочие здания" };
-const PURPOSE = { "01": "сельское хозяйство", "02": "лесное хозяйство", "03": "водные объекты", "04": "добыча полезных ископаемых", "05": "природа и отдых", "06": "индивидуальные жилые дома", "07": "многоквартирные дома", "08": "коммерция", "09": "общественное значение", "10": "производство", "11": "транспорт", "12": "инженерные сети" };
-const WHO = { "Fiziskā(s) persona(s)": "Физическое лицо", "Juridiskā(s) persona(s)": "Юридическое лицо", "Fiziskā(s) un juridiskā(s) persona(s)": "Физические и юридические лица", "Pašvaldība": "Самоуправление", "Valsts": "Государство", "cits": "Другое" };
-const KIND = [["LR reģistrēta ārvalsts uzņēmējsabiedrība", "иностранная компания, зарегистрированная в Латвии"], ["LR reģistrēts ārvalsts uzņēmums", "иностранное предприятие, зарегистрированное в Латвии"], ["LR reģistrēta uzņēmējsabiedrība", "латвийская компания"], ["LR reģistrēts uzņēmums", "латвийское предприятие"], ["sabiedriska organizācija, biedrība, nodibinājums", "общество или фонд"], ["ārvalsts juridiska persona", "иностранное юрлицо"], ["reliģiska organizācija", "религиозная организация"], ["zemnieku saimniecība", "крестьянское хозяйство"], ["individuālais uzņēmums", "индивидуальное предприятие"], ["LR nepilsonis", "негражданин Латвии"], ["LR pilsonis", "гражданин Латвии"], ["ārvalstnieks", "иностранец"], ["pašvaldība", "самоуправление"], ["ārvalsts", "иностранное государство"], ["valsts", "государство"], ["cits", "другое"]];
+/* --- язык: во всех текстах порядок русский, латышский, английский --- */
+const LANGS = ["ru", "lv", "en"], LOCALE = { ru: "ru-RU", lv: "lv-LV", en: "en-GB" };
+let lang = [store.get("lang"), ...(navigator.languages || []).map(l => l.slice(0, 2))].find(l => LANGS.includes(l)) || "lv";
+const t = (...texts) => texts[LANGS.indexOf(lang)];
+const pick = (dict, key) => dict[key] && t(...dict[key]);
+const n = (v, d = 0) => Number(v).toLocaleString(LOCALE[lang], { maximumFractionDigits: d, useGrouping: "always" });
+const eur = (v, d = 2) => n(v, d) + " €";
+const day = s => lang == "en" ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : s.split("-").reverse().join(".") + (lang == "lv" ? "." : "");
+const FORMS = {
+  deal: { ru: ["сделка", "сделки", "сделок"], lv: ["darījums", "darījumi"], en: ["deal", "deals"] },
+  room: { ru: ["комната", "комнаты", "комнат"], lv: ["istaba", "istabas"], en: ["room", "rooms"] },
+  object: { ru: ["объект", "объекта", "объектов"], lv: ["objekts", "objekti"], en: ["property", "properties"] },
+};
+function plural(k, word) {
+  const f = FORMS[word][lang], rule = new Intl.PluralRules(lang).select(k);
+  return `${n(k)} ${rule == "one" ? f[0] : rule == "few" ? f[1] : f.at(-1)}`;
+}
+const ERR = {
+  net: ["Нет связи. Проверьте интернет и попробуйте ещё раз.", "Nav savienojuma. Pārbaudiet internetu un mēģiniet vēlreiz.", "No connection. Check your internet and try again."],
+  load: ["Не удалось загрузить данные. Обновите страницу.", "Neizdevās ielādēt datus. Atsvaidziniet lapu.", "The data didn't load. Refresh the page."],
+  old: ["Браузер слишком старый. Обновите его, чтобы пользоваться сайтом.", "Pārlūks ir pārāk vecs. Atjauniniet to, lai lietotu vietni.", "Your browser is too old. Update it to use this site."],
+  link: ["Адрес из ссылки не найден. Введите его заново.", "Saitē norādītā adrese nav atrasta. Ievadiet to vēlreiz.", "The address in this link wasn't found. Enter it again."],
+};
+
+const OBJ = {
+  Dz: ["Квартира", "Dzīvoklis", "Flat"], T: ["Нежилое помещение", "Nedzīvojamā telpa", "Non-residential unit"], ZE: ["Дом с землёй", "Ēka ar zemi", "Building with land"],
+  E: ["Здание без земли", "Ēka bez zemes", "Building without land"], IB: ["Инженерное сооружение", "Inženierbūve", "Engineering structure"], EIB: ["Здание и сооружения", "Ēka un inženierbūves", "Building and structures"],
+  ZEIB: ["Земля, здание и сооружения", "Zeme, ēka un inženierbūves", "Land, building and structures"], ZIB: ["Земля и сооружения", "Zeme un inženierbūves", "Land and structures"], Z: ["Земля", "Zeme", "Land"] };
+const GROUPS = { flat: ["Квартиры", "Dzīvokļi", "Flats"], unit: ["Нежилые помещения", "Nedzīvojamās telpas", "Non-residential units"], building: ["Дома и здания", "Mājas un ēkas", "Houses and buildings"], land: ["Земля", "Zeme", "Land"] };
+const group = d => d.obj == "Dz" ? "flat" : d.src == "tg" ? "unit" : d.src == "zv" ? "land" : "building";
+const USE = {
+  1110: ["Одноквартирный дом", "Viena dzīvokļa māja", "Single-family house"], 1121: ["Двухквартирный дом", "Divu dzīvokļu māja", "Two-flat house"], 1122: ["Дом на три и более квартир", "Triju vai vairāku dzīvokļu māja", "Building with three or more flats"],
+  1130: ["Общежитие", "Kopdzīvojamā māja", "Shared residence"], 1211: ["Гостиница или общепит", "Viesnīca vai sabiedriskā ēdināšana", "Hotel or restaurant"], 1212: ["Временное жильё", "Īslaicīgas apmešanās ēka", "Short-stay accommodation"],
+  1220: ["Офисы", "Biroji", "Offices"], 1230: ["Торговля", "Tirdzniecība", "Retail and wholesale"], 1241: ["Связь, вокзалы, терминалы", "Sakari, stacijas, termināļi", "Communications, stations, terminals"], 1242: ["Гаражи", "Garāžas", "Garages"],
+  1251: ["Производство", "Rūpnieciskā ražošana", "Industrial"], 1252: ["Склады, резервуары", "Noliktavas, rezervuāri", "Warehouses, tanks"], 1261: ["Массовые мероприятия", "Plašizklaides pasākumi", "Public entertainment"],
+  1262: ["Музеи и библиотеки", "Muzeji un bibliotēkas", "Museums and libraries"], 1263: ["Образование и наука", "Izglītība un zinātne", "Education and research"], 1264: ["Здравоохранение", "Veselības aprūpe", "Healthcare"],
+  1265: ["Спорт", "Sports", "Sports"], 1271: ["Сельскохозяйственное здание", "Lauksaimniecības nedzīvojamā ēka", "Farm building"], 1274: ["Прочие здания", "Citas ēkas", "Other buildings"] };
+const PURPOSE = {
+  "01": ["сельское хозяйство", "lauksaimniecība", "agriculture"], "02": ["лесное хозяйство", "mežsaimniecība", "forestry"], "03": ["водные объекты", "ūdens objekti", "water bodies"], "04": ["добыча полезных ископаемых", "derīgo izrakteņu ieguve", "mineral extraction"],
+  "05": ["природа и отдых", "daba un atpūta", "nature and recreation"], "06": ["индивидуальные жилые дома", "individuālās dzīvojamās mājas", "private houses"], "07": ["многоквартирные дома", "daudzdzīvokļu mājas", "blocks of flats"], "08": ["коммерция", "komercdarbība", "commercial"],
+  "09": ["общественное значение", "sabiedriska nozīme", "public use"], "10": ["производство", "ražošana", "industrial"], "11": ["транспорт", "satiksme", "transport"], "12": ["инженерные сети", "inženiertīkli", "utilities"] };
+const WHO = {
+  "Fiziskā(s) persona(s)": ["Физическое лицо", "Fiziska persona", "Private individual"], "Juridiskā(s) persona(s)": ["Юридическое лицо", "Juridiska persona", "Legal entity"],
+  "Fiziskā(s) un juridiskā(s) persona(s)": ["Физические и юридические лица", "Fiziskas un juridiskas personas", "Individuals and legal entities"], "Pašvaldība": ["Самоуправление", "Pašvaldība", "Municipality"], "Valsts": ["Государство", "Valsts", "State"], "cits": ["Другое", "Cits", "Other"] };
+const KIND = [
+  ["LR reģistrēta ārvalsts uzņēmējsabiedrība", "иностранная компания, зарегистрированная в Латвии", "foreign company registered in Latvia"], ["LR reģistrēts ārvalsts uzņēmums", "иностранное предприятие, зарегистрированное в Латвии", "foreign enterprise registered in Latvia"],
+  ["LR reģistrēta uzņēmējsabiedrība", "латвийская компания", "Latvian company"], ["LR reģistrēts uzņēmums", "латвийское предприятие", "Latvian enterprise"], ["sabiedriska organizācija, biedrība, nodibinājums", "общество или фонд", "association or foundation"],
+  ["ārvalsts juridiska persona", "иностранное юрлицо", "foreign legal entity"], ["reliģiska organizācija", "религиозная организация", "religious organisation"], ["zemnieku saimniecība", "крестьянское хозяйство", "farm"], ["individuālais uzņēmums", "индивидуальное предприятие", "sole proprietorship"],
+  ["LR nepilsonis", "негражданин Латвии", "non-citizen of Latvia"], ["LR pilsonis", "гражданин Латвии", "citizen of Latvia"], ["ārvalstnieks", "иностранец", "foreigner"], ["pašvaldība", "самоуправление", "municipality"], ["ārvalsts", "иностранное государство", "foreign state"], ["valsts", "государство", "state"], ["cits", "другое", "other"]];
+
+/* --- тема --- */
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) == "dark";
+const themeLabel = () => $("theme").textContent = isDark() ? t("Светлая тема", "Gaišs režīms", "Light theme") : t("Тёмная тема", "Tumšs režīms", "Dark theme");
+$("theme").onclick = () => { const v = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = v; store.set("theme", v); themeLabel(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeLabel);
+
+/* --- тексты страницы --- */
+let status = null, bootError = null;
+const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+function labels() {
+  document.documentElement.lang = lang;
+  document.title = $("h1").textContent = t("Сделки с недвижимостью Латвии", "Nekustamā īpašuma darījumi Latvijā", "Property sales in Latvia");
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang == lang));
+  themeLabel();
+  $("lq").textContent = t("Адрес", "Adrese", "Address");
+  $("q").placeholder = t("Например", "Piemēram", "For example") + ": Brīvības iela 40, Rīga";
+  $("lp").textContent = t("Период", "Periods", "Period");
+  const periods = t(["1 месяц", "3 месяца", "6 месяцев", "1 год", "3 года", "5 лет"], ["1 mēnesis", "3 mēneši", "6 mēneši", "1 gads", "3 gadi", "5 gadi"], ["1 month", "3 months", "6 months", "1 year", "3 years", "5 years"]);
+  [...$("p").options].forEach((o, i) => o.textContent = periods[i]);
+  $("go").textContent = t("Найти сделки", "Meklēt darījumus", "Find deals");
+  $("fresh").textContent = bootError ? errText(bootError) : status ? t(`Данные по ${day(status.data_end)}. Период отсчитывается назад от этой даты.`, `Dati līdz ${day(status.data_end)} Periods tiek skaitīts atpakaļ no šī datuma.`, `Data up to ${day(status.data_end)}. The period is counted back from that date.`) : t("Загружаю данные…", "Ielādē datus…", "Loading data…");
+  const vzd = link("https://data.gov.lv/dati/dataset/darijumi-ar-telpu-grupam", "data.gov.lv"), zg = "https://www.zemesgramata.lv";
+  $("foot").innerHTML = t(
+    `<p>Источник: открытые данные Земельной службы Латвии (VZD) о сделках купли-продажи, зарегистрированных в земельной книге, и Государственный реестр адресов. ${vzd}, лицензия CC BY 4.0. Обновляются раз в месяц.</p><p>Имён сторон, дарений, наследства и ипотек в открытых данных нет. Их можно посмотреть только в самой ${link(zg, "земельной книге")} по кадастровому номеру.</p>`,
+    `<p>Avots: Valsts zemes dienesta (VZD) atvērtie dati par zemesgrāmatā reģistrētiem pirkuma un pārdevuma darījumiem un Valsts adrešu reģistrs. ${vzd}, licence CC BY 4.0. Dati tiek atjaunoti reizi mēnesī.</p><p>Atvērtajos datos nav pušu vārdu, dāvinājumu, mantojumu un hipotēku. Tos var apskatīt tikai pašā ${link(zg, "zemesgrāmatā")} pēc kadastra numura.</p>`,
+    `<p>Source: open data from the State Land Service of Latvia (VZD) on sales registered in the Land Register, and the State Address Register. ${vzd}, CC BY 4.0 licence. Updated once a month.</p><p>The open data has no names, gifts, inheritances or mortgages. Those can only be seen in the ${link(zg, "Land Register")} itself, by cadastral number.</p>`);
+  $("msg").textContent = message();
+}
+document.querySelector(".langs").onclick = e => {
+  const b = e.target.closest("[data-lang]"); if (!b) return;
+  lang = b.dataset.lang; store.set("lang", lang); labels(); if (res) show();
+};
 
 /* --- адрес --- */
 let items = [], active = -1, chosen = null, seq = 0, timer;
-const label = i => i.flat ? i.std.replace(/^([^,]*)/, (_, h) => `${h} - ${i.flat}`) : i.std;
-function say(t, cls = "muted") { $("msg").textContent = t; $("msg").className = cls; }
-function close() { $("list").hidden = true; active = -1; $("q").setAttribute("aria-expanded", false); $("q").removeAttribute("aria-activedescendant"); }
+let message = () => t("Можно без латышских букв. Чтобы найти одну квартиру, добавьте её номер: Kalna iela 13A - 52.", "Var rakstīt bez garumzīmēm. Lai atrastu vienu dzīvokli, pievienojiet tā numuru: Kalna iela 13A - 52.", "You can type without Latvian letters. To find one flat, add its number: Kalna iela 13A - 52.");
+function say(texts, cls = "muted") { message = () => t(...texts); $("msg").textContent = message(); $("msg").className = cls; }
+const errText = e => pick(ERR, e.message) || e.message;
+const fail = e => say(ERR[e.message] || [e.message, e.message, e.message], "bad");
+const withFlat = (std, flat) => flat ? std.replace(/^([^,]*)/, (_, h) => `${h} - ${flat}`) : std;
+function closeList() { $("list").hidden = true; active = -1; $("q").setAttribute("aria-expanded", false); $("q").removeAttribute("aria-activedescendant"); }
 function draw() {
-  $("list").innerHTML = items.map((i, k) => `<li id="o${k}" role="option" data-k="${k}" aria-selected="${k == active}">${esc(i.flat_ok ? label(i) : i.std)}${
-    i.old ? `<div class="muted">Прежнее название: ${esc(i.old)}</div>` : ""}${i.flat_ok ? "" : `<div class="muted">Помещения ${esc(i.flat)} в реестре нет, покажу весь дом</div>`}</li>`).join("");
+  $("list").innerHTML = items.map((i, k) => `<li id="o${k}" role="option" data-k="${k}" aria-selected="${k == active}">${esc(withFlat(i.std, i.flat_ok && i.flat))}${
+    i.old ? `<div class="muted">${t("Прежнее название", "Iepriekšējais nosaukums", "Former name")}: ${esc(i.old)}</div>` : ""}${
+    i.flat_ok ? "" : `<div class="muted">${esc(t(`Помещения ${i.flat} в реестре нет, покажу весь дом`, `Telpu grupas ${i.flat} reģistrā nav, rādīšu visu ēku`, `No unit ${i.flat} in the register, the whole building will be shown`))}</div>`}</li>`).join("");
   $("list").hidden = !items.length; $("q").setAttribute("aria-expanded", !!items.length);
   if (active >= 0) { $("q").setAttribute("aria-activedescendant", "o" + active); $("o" + active).scrollIntoView({ block: "nearest" }); }
 }
 function choose(i) {
   chosen = i.flat_ok ? i : { ...i, flat: "", flat_ok: true };
-  seq++; clearTimeout(timer); $("q").value = label(chosen); close(); say("Адрес есть в Государственном реестре адресов.", "ok");
+  seq++; clearTimeout(timer); $("q").value = withFlat(chosen.std, chosen.flat); closeList();
+  say(["Адрес есть в Государственном реестре адресов.", "Adrese ir Valsts adrešu reģistrā.", "This address is in the State Address Register."], "ok");
 }
 async function lookup() {
   const my = ++seq, q = $("q").value.trim();
-  if (q.length < 3) { items = []; close(); say("Введите улицу и номер дома."); return false; }
+  if (q.length < 3) { items = []; closeList(); say(["Введите улицу и номер дома.", "Ievadiet ielu un mājas numuru.", "Enter a street and house number."]); return false; }
   const r = await api("suggest", { q });
   if (my != seq) return false;
   items = r.items; active = -1;
-  if (!items.length) { close(); say("Такого адреса нет в реестре адресов Латвии. Проверьте улицу и номер дома.", "bad"); }
-  else say("Выберите адрес из списка.");
+  if (!items.length) { closeList(); say(["Такого адреса нет в реестре адресов Латвии. Проверьте улицу и номер дома.", "Šādas adreses Valsts adrešu reģistrā nav. Pārbaudiet ielu un mājas numuru.", "This address isn't in the Latvian address register. Check the street and house number."], "bad"); }
+  else say(["Выберите адрес из списка.", "Izvēlieties adresi no saraksta.", "Choose an address from the list."]);
   return true;
 }
-const fail = e => say(e.message, "bad");
 $("q").oninput = () => { chosen = null; clearTimeout(timer); if ($("go").disabled) return; timer = setTimeout(() => lookup().then(ok => ok && draw()).catch(fail), 150); };
 $("q").onkeydown = e => {
   if ($("list").hidden) return;
   if (e.key == "ArrowDown" || e.key == "ArrowUp") { e.preventDefault(); const d = e.key == "ArrowDown" ? 1 : -1; active = active < 0 && d < 0 ? items.length - 1 : (active + d + items.length) % items.length; draw(); }
   else if (e.key == "Enter" && active >= 0) { e.preventDefault(); choose(items[active]); }
-  else if (e.key == "Escape") close();
+  else if (e.key == "Escape") closeList();
 };
 $("list").onmousedown = e => { e.preventDefault(); const li = e.target.closest("li"); if (li) choose(items[li.dataset.k]); };
-$("q").onblur = close;
+$("q").onblur = closeList;
 
 /* --- поиск --- */
 let res = null, filter = "", sort = "date";
@@ -138,10 +230,13 @@ $("f").onsubmit = async e => {
   $("go").disabled = true;
   try {
     if (!chosen) {
-      $("out").innerHTML = ""; history.replaceState(null, "", location.pathname);
+      res = null; $("out").innerHTML = ""; history.replaceState(null, "", location.pathname);
       if (!await lookup()) return;
       const exact = items.filter(i => i.exact && i.flat_ok);
-      if (exact.length != 1) { if (items.length) { $("q").focus(); draw(); say(exact.length ? "Такой адрес есть в нескольких местах. Выберите нужный." : "Точного совпадения нет. Выберите адрес из списка.", "bad"); } return; }
+      if (exact.length != 1) {
+        if (items.length) { $("q").focus(); draw(); say(exact.length ? ["Такой адрес есть в нескольких местах. Выберите нужный.", "Šāda adrese ir vairākās vietās. Izvēlieties vajadzīgo.", "This address exists in several places. Choose the right one."] : ["Точного совпадения нет. Выберите адрес из списка.", "Precīzas atbilstības nav. Izvēlieties adresi no saraksta.", "No exact match. Choose an address from the list."], "bad"); }
+        return;
+      }
       choose(exact[0]);
     }
     await search(chosen.id, chosen.flat);
@@ -152,94 +247,149 @@ async function search(addr, flat) {
   filter = ""; history.replaceState(null, "", "?" + new URLSearchParams({ addr, flat, period: $("p").value }));
   show();
 }
-const full = a => a.flat ? a.std.replace(/^([^,]*)/, (_, h) => `${h} - ${a.flat}`) : a.std;
+
+/* Средние считаются по сделкам, которые сейчас в списке. Цена за м² = сумма всех цен ÷ сумма всех площадей:
+   так одна маленькая или символическая сделка не искажает результат. */
+function averages(list) {
+  let priced = list.filter(d => d.price_m2);
+  const mixed = priced.some(d => d.src == "zv") && priced.some(d => d.src != "zv");
+  if (mixed) priced = priced.filter(d => d.src != "zv");   // метр земли и метр помещения несравнимы
+  const sum = f => priced.reduce((s, d) => s + f(d), 0);
+  return { m2: priced.length ? sum(d => d.amount) / sum(d => d.src == "zv" ? d.land : d.area) : null, count: priced.length, mixed, land: priced[0]?.src == "zv",
+    deal: list.reduce((s, d) => s + d.amount, 0) / list.length };
+}
+function stats(list) {
+  const a = averages(list);
+  const what = a.land ? t("м² земли", "m² zemes", "m² of land") : t("м²", "m²", "m²");
+  const note = a.m2 == null ? t("Нельзя посчитать: в этих сделках проданы доли, несколько объектов сразу или дом вместе с землёй.", "Nevar aprēķināt: šajos darījumos pārdotas domājamās daļas, vairāki objekti kopā vai māja ar zemi.", "Can't be calculated: these deals cover shares, several properties at once, or a house with its land.")
+    : (a.land ? t("По сделкам с землёй", "Zemes darījumi", "Based on land deals") : t("По сделкам с целыми объектами", "Darījumi ar veseliem objektiem", "Based on whole-property deals")) + `: ${n(a.count)}` + (a.mixed ? t(", без земли", ", bez zemes", ", land excluded") : "");
+  return `<div class="stats"><div><p class="muted">${t("Средняя цена за", "Vidējā cena par", "Average price per")} ${what}</p><p class="big">${a.m2 == null ? "–" : eur(a.m2, a.m2 < 100 ? 2 : 0)}</p><p class="muted">${note}</p></div>
+    <div><p class="muted">${t("Средняя сумма сделки", "Vidējā darījuma summa", "Average deal amount")}</p><p class="big">${eur(a.deal, 0)}</p><p class="muted">${t("По всем сделкам в списке", "Visi sarakstā esošie darījumi", "Based on all deals in the list")}: ${n(list.length)}</p></div></div>`;
+}
 function show() {
   const a = res.address, all = res.deals, groups = {};
-  all.forEach(d => groups[GROUP(d)] = (groups[GROUP(d)] || 0) + 1);
-  const list = all.filter(d => !filter || GROUP(d) == filter);
+  all.forEach(d => groups[group(d)] = (groups[group(d)] || 0) + 1);
+  const list = all.filter(d => !filter || group(d) == filter);
   if (sort != "date") list.sort((x, y) => (y[sort] ?? -1) - (x[sort] ?? -1));
-  let h = `<h2>${esc(full(a))}</h2><p class="muted">${plural(all.length, "сделка", "сделки", "сделок")} с ${day(res.from)} по ${day(res.to)}${
-    a.lat ? ` · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${a.lat}&mlon=${a.lon}#map=18/${a.lat}/${a.lon}">на карте</a>` : ""}</p>`;
-  if (!all.length) h += `<div class="bar"></div><div class="empty">За этот период сделок по адресу не зарегистрировано. Попробуйте период длиннее${a.flat ? " или уберите номер квартиры, чтобы увидеть весь дом" : ""}.</div>`;
-  else {
-    const keys = Object.keys(groups);
-    h += `<div class="bar">${keys.length > 1 ? [["", "Все", all.length], ...keys.map(k => [k, k, groups[k]])].map(([k, t, c]) => `<button class="chip" data-f="${k}" aria-pressed="${filter == k}">${t} ${c}</button>`).join("") : ""}
-      <select id="s" aria-label="Сортировка"><option value="date">Сначала новые</option><option value="amount">Сначала дорогие</option><option value="price_m2">По цене за м²</option></select></div>
-      <div class="deals">${list.map(row).join("")}</div>`;
-  }
+  let h = `<h2>${esc(withFlat(a.std, a.flat))}</h2><p class="muted" role="status">${plural(all.length, "deal")}, ${day(res.from)} – ${day(res.to)}</p>`;
+  const keys = Object.keys(GROUPS).filter(k => groups[k]);
+  if (keys.length > 1) h += `<div class="bar">${[["", t("Все", "Visi", "All"), all.length], ...keys.map(k => [k, pick(GROUPS, k), groups[k]])].map(([k, name, c]) => `<button class="chip" data-f="${k}" aria-pressed="${filter == k}">${name} ${n(c)}</button>`).join("")}</div>`;
+  h += `<div class="info">${all.length ? stats(list) : ""}<div id="mapbox" hidden></div></div>`;
+  if (!all.length) h += `<div class="empty">${t("За этот период сделок по адресу не зарегистрировано. Попробуйте период длиннее", "Šajā periodā darījumi ar šo adresi nav reģistrēti. Izvēlieties garāku periodu", "No deals were registered at this address in this period. Try a longer period")}${a.flat ? t(" или уберите номер квартиры, чтобы увидеть весь дом", " vai noņemiet dzīvokļa numuru, lai redzētu visu ēku", " or remove the flat number to see the whole building") : ""}.</div>`;
+  else h += `<div class="bar"><select id="s" aria-label="${t("Сортировка", "Kārtošana", "Sort by")}"><option value="date">${t("Сначала новые", "Vispirms jaunākie", "Newest first")}</option><option value="amount">${t("Сначала дорогие", "Vispirms dārgākie", "Most expensive first")}</option><option value="price_m2">${t("По цене за м²", "Pēc cenas par m²", "By price per m²")}</option></select></div>
+    <div class="deals">${list.map(row).join("")}</div>`;
   $("out").innerHTML = h;
   if ($("s")) { $("s").value = sort; $("s").onchange = e => { sort = e.target.value; show(); }; }
+  drawMap(a);
 }
+const m2 = (v, d = 2) => v && n(v, d) + t(" м²", " m²", " m²");
 function row(d) {
-  const bits = [d.area && n(d.area, 1) + " м²", d.src == "zv" && d.land && n(d.land, 1) + " м² земли", d.obj == "Dz" && d.rooms > 0 && plural(+d.rooms, "комната", "комнаты", "комнат"),
-    d.floor && d.floor + " этаж", d.src == "zvb" && d.land && "земля " + n(d.land, 1) + " м²", d.share && (d.share == "разные" ? "проданы доли" : "доля " + d.share), d.nobj > 1 && plural(d.nobj, "объект", "объекта", "объектов") + " в сделке"].filter(Boolean);
-  return `<button class="deal" data-id="${d.id}"><span class="num d">${day(d.date)}</span><span><b>${OBJ[d.obj] || esc(d.obj)}${d.flat ? " " + esc(d.flat) : ""}</b><br><span class="muted">${esc(bits.join(" · "))}</span></span>
-    <span class="r"><b>${eur(d.amount)}</b><br><span class="muted num">${d.price_m2 ? n(d.price_m2, d.price_m2 < 100 ? 2 : 0) + " €/м²" : ""}</span></span></button>`;
+  const bits = [d.area && m2(d.area, 1), d.src == "zv" && d.land && m2(d.land, 1), d.obj == "Dz" && d.rooms > 0 && plural(+d.rooms, "room"),
+    d.floor && t(`${d.floor} этаж`, `${d.floor}. stāvs`, `floor ${d.floor}`), d.src == "zvb" && d.land && t("земля ", "zeme ", "land ") + m2(d.land, 1),
+    d.share && (d.share == "разные" ? t("проданы доли", "pārdotas domājamās daļas", "shares sold") : t("доля ", "domājamā daļa ", "share ") + d.share),
+    d.nobj > 1 && t("в сделке ", "darījumā ", "deal covers ") + plural(d.nobj, "object")].filter(Boolean);
+  return `<button class="deal" data-id="${d.id}"><span class="num d">${day(d.date)}</span><span><b>${esc(pick(OBJ, d.obj) || d.obj)}${d.flat ? " " + esc(d.flat) : ""}</b><br><span class="muted">${esc(bits.join(" · "))}</span></span>
+    <span class="r"><b>${eur(d.amount)}</b><br><span class="muted num">${d.price_m2 ? `${n(d.price_m2, d.price_m2 < 100 ? 2 : 0)} €/${t("м²", "m²", "m²")}` : ""}</span></span></button>`;
 }
 $("out").onclick = e => {
   const c = e.target.closest("[data-f]"), d = e.target.closest("[data-id]");
-  if (c) { filter = c.dataset.f; show(); }
-  if (d) open(d.dataset.id).catch(fail);
+  if (c) { filter = c.dataset.f; show(); document.querySelector(`[data-f="${filter}"]`).focus(); }
+  if (d) openDeal(d.dataset.id).catch(fail);
 };
 
+/* --- карта: библиотека загружается при первом поиске, при смене фильтра карта сохраняется --- */
+let leaflet, map, pin, mapEl;
+function loadLeaflet() {
+  return leaflet ??= new Promise((ok, no) => {
+    const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "vendor/leaflet/leaflet.css" });
+    const js = Object.assign(document.createElement("script"), { src: "vendor/leaflet/leaflet.js", onerror: no });
+    Promise.all([new Promise(r => css.onload = css.onerror = r), new Promise(r => js.onload = r)]).then(ok);
+    document.head.append(css, js);
+  });
+}
+async function drawMap(a) {
+  if (a.lat == null || a.lon == null) return;
+  try { await loadLeaflet(); } catch { leaflet = null; return; }       // без карты сайт остаётся рабочим
+  const box = $("mapbox"); if (!box || res?.address != a) return;
+  mapEl ??= Object.assign(document.createElement("div"), { id: "map" });
+  box.hidden = false; box.append(mapEl);
+  if (!map) {
+    // на телефоне одним пальцем прокручивается страница, а карта - двумя
+    map = L.map(mapEl, { scrollWheelZoom: false, dragging: !matchMedia("(pointer: coarse)").matches });
+    map.attributionControl.setPrefix(false);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+    pin = L.circleMarker([a.lat, a.lon], { radius: 10, weight: 3, color: "#fff", fillColor: "#c8321a", fillOpacity: 1 }).addTo(map);
+  }
+  map.invalidateSize(false);
+  if (map.shown != a) { map.shown = a; map.setView([a.lat, a.lon], 16, { animate: false }); pin.setLatLng([a.lat, a.lon]); }
+  mapEl.setAttribute("role", "region"); mapEl.setAttribute("aria-label", t("Карта", "Karte", "Map"));
+}
+
 /* --- карточка сделки --- */
-const m2 = v => v && n(v, 2) + " м²", frac = (a, b) => a && b ? (a == b ? "целиком" : `${a}/${b}`) : "";
+const frac = (a, b) => a && b ? (a == b ? t("целиком", "pilnībā", "whole") : `${a}/${b}`) : "";
 const dl = rows => { const r = rows.filter(x => x[1]); return r.length ? `<dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""; };
-const sec = (t, rows) => { const h = dl(rows); return h && `<h3>${t}</h3>${h}`; };
-const use = (code, name) => USE[code] ? USE[code] + (name ? ` (${name})` : "") : name || code;
+const sec = (title, rows) => { const h = dl(rows); return h && `<h3>${title}</h3>${h}`; };
+const use = (code, name) => pick(USE, code) || name || code;
 const wear = v => /^\d+$/.test(v) ? v + " %" : v;
 function kinds(s) {
   const out = {}; let rest = s || "";
   while (rest) {
     const k = KIND.find(([lv]) => rest.startsWith(lv) && (rest.length == lv.length || rest.startsWith(", ", lv.length)));
-    const lv = k ? k[0] : rest.split(", ")[0], name = k ? k[1] : lv;
+    const lv = k ? k[0] : rest.split(", ")[0], name = k ? t(k[1], k[0], k[2]) : lv;
     out[name] = (out[name] || 0) + 1; rest = rest.slice(lv.length).replace(/^, /, "");
   }
   return Object.entries(out).map(([k, c]) => c > 1 ? `${k} × ${c}` : k).join(", ");
 }
 const uniq = (rows, key) => [...new Map(rows.filter(r => r[key]).map(r => [r[key], r])).values()];
-const building = r => [["Кадастровое обозначение", r.BuiCadNr], ["Назначение", use(r.BuiUtCode, r.BuiUtKind)], ["Проданная доля", frac(r.BuiShareParts, r.BuiNrOfShares)], ["Общая площадь", m2(r.BuiTotalArea)], ["Площадь застройки", m2(r.BuiConstrArea)],
-  ["Объём", r.BuiVolume && n(r.BuiVolume) + " м³"], ["Надземных этажей", r.BuiGroundFloor], ["Подземных этажей", r.UndergrFloors], ["Год ввода в эксплуатацию", r.BuiExploitYear], ["Материал наружных стен", r.MaterialKind], ["Физический износ", wear(r.Deprecation)],
-  ["Вспомогательные помещения квартир", m2(r.FlatAuxArea)], ["Наружные помещения квартир", m2(r.FlatOuterArea)], ["Нежилые внутренние помещения", m2(r.NonLivIntArea)], ["Нежилые наружные помещения", m2(r.NonLivOuterArea)]];
-const unit = r => [["Адрес", r.Std], ["Кадастровое обозначение", r.PregCadNr], ["Назначение", use(r.PregUtCode)], ["Проданная доля", frac(r.PregShareParts, r.PregNrOfShares)], ["Площадь помещений", m2(r.PregTotalArea)], ["Площадь квартиры", +r.FlatTotalArea ? m2(r.FlatTotalArea) : ""], ["Наружная площадь (балкон, лоджия)", m2(r.FlatOuterArea)],
-  ["Этаж", r.PregFloorMin == r.PregFloorMax ? r.PregFloorMin : `${r.PregFloorMin}–${r.PregFloorMax}`], ["Жилых комнат", +r.PreCount ? r.PreCount : ""], ["Всего помещений", r.PreCountDea]];
+const CAD = () => t("Кадастровое обозначение", "Kadastra apzīmējums", "Cadastral designation"), USAGE = () => t("Назначение", "Lietošanas veids", "Use"), SHARE = () => t("Проданная доля", "Pārdotā daļa", "Share sold");
+const building = r => [[CAD(), r.BuiCadNr], [USAGE(), use(r.BuiUtCode, r.BuiUtKind)], [SHARE(), frac(r.BuiShareParts, r.BuiNrOfShares)],
+  [t("Общая площадь", "Kopplatība", "Total area"), m2(r.BuiTotalArea)], [t("Площадь застройки", "Apbūves laukums", "Footprint"), m2(r.BuiConstrArea)], [t("Объём", "Būvtilpums", "Volume"), r.BuiVolume && n(r.BuiVolume) + t(" м³", " m³", " m³")],
+  [t("Надземных этажей", "Virszemes stāvi", "Floors above ground"), r.BuiGroundFloor], [t("Подземных этажей", "Pazemes stāvi", "Floors below ground"), r.UndergrFloors], [t("Год ввода в эксплуатацию", "Ekspluatācijas uzsākšanas gads", "Year commissioned"), r.BuiExploitYear],
+  [t("Материал наружных стен", "Ārsienu materiāls", "Outer wall material"), r.MaterialKind], [t("Физический износ", "Fiziskais nolietojums", "Physical wear"), wear(r.Deprecation)],
+  [t("Вспомогательные помещения квартир", "Dzīvokļu palīgtelpas", "Auxiliary rooms of flats"), m2(r.FlatAuxArea)], [t("Наружные помещения квартир", "Dzīvokļu ārtelpas", "Outdoor areas of flats"), m2(r.FlatOuterArea)],
+  [t("Нежилые внутренние помещения", "Nedzīvojamās iekštelpas", "Non-residential indoor area"), m2(r.NonLivIntArea)], [t("Нежилые наружные помещения", "Nedzīvojamās ārtelpas", "Non-residential outdoor area"), m2(r.NonLivOuterArea)]];
+const unit = r => [[t("Адрес", "Adrese", "Address"), r.Std], [CAD(), r.PregCadNr], [USAGE(), use(r.PregUtCode)], [SHARE(), frac(r.PregShareParts, r.PregNrOfShares)], [t("Площадь помещений", "Telpu grupas platība", "Unit area"), m2(r.PregTotalArea)],
+  [t("Площадь квартиры", "Dzīvokļa kopplatība", "Flat area"), +r.FlatTotalArea ? m2(r.FlatTotalArea) : ""], [t("Наружная площадь (балкон, лоджия)", "Ārtelpu platība (balkons, lodžija)", "Outdoor area (balcony, loggia)"), m2(r.FlatOuterArea)],
+  [t("Этаж", "Stāvs", "Floor"), r.PregFloorMin == r.PregFloorMax ? r.PregFloorMin : `${r.PregFloorMin}–${r.PregFloorMax}`], [t("Жилых комнат", "Dzīvojamās telpas", "Living rooms and bedrooms"), +r.PreCount ? r.PreCount : ""], [t("Всего помещений", "Telpu skaits", "Rooms in total"), r.PreCountDea]];
 const many = (title, rows, key, f) => rows.length < 2 ? sec(title, rows.length ? f(rows[0]) : []) :
   `<h3>${title}: ${rows.length}</h3>` + rows.map(r => `<details><summary>${esc([r[key], use(key == "BuiCadNr" ? r.BuiUtCode : r.PregUtCode), m2(key == "BuiCadNr" ? r.BuiTotalArea : r.PregTotalArea)].filter(Boolean).join(" · "))}</summary>${dl(f(r))}</details>`).join("");
-const LAND = { Agricult: "Сельскохозяйственная", Areable: "Пашня", Orchardes: "Сады", Meadows: "Луга", Pastures: "Пастбища", Drained: "Мелиорированная", Forest: "Лес", Bushes: "Кустарник", Swamp: "Болото", Flooded: "Под водой", UnderFishPonds: "Под прудами", UnderBuildings: "Под зданиями и дворами", UnderRoads: "Под дорогами", OtherLand: "Прочая" };
-async function open(id) {
+const LAND = {
+  Agricult: ["Сельскохозяйственная", "Lauksaimniecības zeme", "Agricultural"], Areable: ["Пашня", "Aramzeme", "Arable"], Orchardes: ["Сады", "Augļu dārzi", "Orchards"], Meadows: ["Луга", "Pļavas", "Meadows"], Pastures: ["Пастбища", "Ganības", "Pastures"],
+  Drained: ["Мелиорированная", "Meliorētā zeme", "Drained"], Forest: ["Лес", "Mežs", "Forest"], Bushes: ["Кустарник", "Krūmāji", "Shrubland"], Swamp: ["Болото", "Purvs", "Bog"], Flooded: ["Под водой", "Zem ūdeņiem", "Under water"], UnderFishPonds: ["Под прудами", "Zem dīķiem", "Under ponds"],
+  UnderBuildings: ["Под зданиями и дворами", "Zem ēkām un pagalmiem", "Under buildings and yards"], UnderRoads: ["Под дорогами", "Zem ceļiem", "Under roads"], OtherLand: ["Прочая", "Pārējā zeme", "Other"] };
+async function openDeal(id) {
   const d = await api("deal", { id }), r = d.rows[0];
-  const party = (t, p) => sec(t, [["Тип", WHO[r[p + "PersType"]] || r[p + "PersType"]], ["Статус", kinds(r[p + "PersKind"])], ["Количество", r[p + "PersCount"]]]);
+  const party = (title, p) => sec(title, [[t("Тип", "Veids", "Type"), pick(WHO, r[p + "PersType"]) || r[p + "PersType"]], [t("Статус", "Statuss", "Status"), kinds(r[p + "PersKind"])], [t("Количество", "Skaits", "Number"), r[p + "PersCount"]]]);
   const notes = [];
-  if (d.nobj > 1) notes.push("В сделке несколько объектов, сумма указана за все вместе.");
-  if (d.share) notes.push(d.share == "разные" ? "Часть объектов продана долями, размер доли указан у каждого объекта." : `Продана доля ${d.share}, а не ${d.nobj > 1 ? "объекты целиком" : "весь объект"}.`);
-  const cads = [...new Set(d.rows.map(x => x.ProCadNr).filter(Boolean))].join(", ");
-  $("dlg").innerHTML = `<div class="top"><div><h2 id="dt">${OBJ[d.obj] || esc(d.obj)}</h2><p class="muted">${esc(d.std)}</p></div><button class="x" aria-label="Закрыть">✕</button></div>
-    <p class="price">${eur(d.amount)}</p>${d.price_m2 ? `<p class="muted">${n(d.price_m2, 2)} € за м²</p>` : ""}${notes.map(t => `<p class="note">${esc(t)}</p>`).join("")}` +
-    sec("Сделка", [["Дата сделки", day(d.date)], ["Номер сделки (VZD)", d.id], ["Кадастровый номер", cads], ["Край", r.ArDistrict], ["Город", r.ArCity], ["Волость", r.ArParish]]) +
-    party("Продавец", "Cupr") + party("Покупатель", "Prev") +
-    (d.src == "tg" ? many("Помещения", uniq(d.rows, "PregCadNr"), "PregCadNr", unit) : "") +
-    many(d.src == "tg" ? "Здание" : "Здания и сооружения", uniq(d.rows, "BuiCadNr"), "BuiCadNr", building) +
-    sec("Земля", [["Проданная площадь", m2(r.ParTotalArea)], ["Проданная доля", frac(r.ParShareParts, r.ParNrOfShares)], ["Участков", r.ParCount], ["Кадастровые обозначения", r.ParCadNrList],
-      ["Основное назначение", r.PurCode && (PURPOSE[r.PurCode.slice(0, 2)] ? `${PURPOSE[r.PurCode.slice(0, 2)]} (код ${r.PurCode})` : r.PurCode)], ["Все коды назначения (площадь, м²)", r.PurList],
-      ...Object.entries(LAND).map(([k, t]) => [t, +r[k] ? m2(r[k]) : ""]), ["Качество с/х земли, баллы", r.MlandAvgNLiz], ["Качество лесной земли, баллы", r.MlandAvgVkv]]) +
-    `<p class="muted" style="margin-top:20px">Характеристики объекта указаны на момент регистрации сделки.</p>`;
+  if (d.nobj > 1) notes.push(t("В сделке несколько объектов, сумма указана за все вместе.", "Darījumā ir vairāki objekti, summa norādīta par visiem kopā.", "This deal covers several properties, the amount is for all of them together."));
+  if (d.share == "разные") notes.push(t("Часть объектов продана долями, размер доли указан у каждого объекта.", "Daļa objektu pārdota domājamās daļās, daļas lielums norādīts pie katra objekta.", "Some properties were sold as shares, the share is shown for each one."));
+  else if (d.share) notes.push(t(`Продана доля ${d.share}, а не ${d.nobj > 1 ? "объекты целиком" : "весь объект"}.`, `Pārdota domājamā daļa ${d.share}, nevis ${d.nobj > 1 ? "veseli objekti" : "viss objekts"}.`, `A ${d.share} share was sold, not the whole ${d.nobj > 1 ? "properties" : "property"}.`));
+  const cads = [...new Set(d.rows.map(x => x.ProCadNr).filter(Boolean))].join(", "), purpose = r.PurCode && pick(PURPOSE, r.PurCode.slice(0, 2));
+  $("dlg").innerHTML = `<div class="top"><div><h2 id="dt">${esc(pick(OBJ, d.obj) || d.obj)}</h2><p class="muted">${esc(d.std)}</p></div><button class="x" aria-label="${t("Закрыть", "Aizvērt", "Close")}">✕</button></div>
+    <p class="price">${eur(d.amount)}</p>${d.price_m2 ? `<p class="muted">${eur(d.price_m2)} ${t("за м²", "par m²", "per m²")}</p>` : ""}${notes.map(x => `<p class="note">${esc(x)}</p>`).join("")}` +
+    sec(t("Сделка", "Darījums", "Deal"), [[t("Дата сделки", "Darījuma datums", "Date"), day(d.date)], [t("Номер сделки (VZD)", "Darījuma numurs (VZD)", "Deal number (VZD)"), d.id], [t("Кадастровый номер", "Kadastra numurs", "Cadastral number"), cads],
+      [t("Край", "Novads", "Municipality"), r.ArDistrict], [t("Город", "Pilsēta", "City"), r.ArCity], [t("Волость", "Pagasts", "Parish"), r.ArParish]]) +
+    party(t("Продавец", "Pārdevējs", "Seller"), "Cupr") + party(t("Покупатель", "Pircējs", "Buyer"), "Prev") +
+    (d.src == "tg" ? many(t("Помещения", "Telpu grupas", "Units"), uniq(d.rows, "PregCadNr"), "PregCadNr", unit) : "") +
+    many(d.src == "tg" ? t("Здание", "Ēka", "Building") : t("Здания и сооружения", "Ēkas un būves", "Buildings and structures"), uniq(d.rows, "BuiCadNr"), "BuiCadNr", building) +
+    sec(t("Земля", "Zeme", "Land"), [[t("Проданная площадь", "Pārdotā platība", "Area sold"), m2(r.ParTotalArea)], [SHARE(), frac(r.ParShareParts, r.ParNrOfShares)], [t("Участков", "Zemes vienības", "Plots"), r.ParCount], [t("Кадастровые обозначения", "Kadastra apzīmējumi", "Cadastral designations"), r.ParCadNrList],
+      [t("Основное назначение", "Galvenais lietošanas mērķis", "Main purpose"), purpose ? `${purpose} (${r.PurCode})` : r.PurCode], [t("Все коды назначения (площадь, м²)", "Visi lietošanas mērķu kodi (platība, m²)", "All purpose codes (area, m²)"), r.PurList],
+      ...Object.keys(LAND).map(k => [pick(LAND, k), +r[k] ? m2(r[k]) : ""]), [t("Качество с/х земли, баллы", "Lauksaimniecības zemes kvalitāte, balles", "Farmland quality, points"), r.MlandAvgNLiz], [t("Качество лесной земли, баллы", "Meža zemes kvalitāte, balles", "Forest land quality, points"), r.MlandAvgVkv]]) +
+    `<p class="muted" style="margin-top:20px">${t("Характеристики объекта указаны на момент регистрации сделки.", "Objekta raksturlielumi norādīti darījuma reģistrēšanas brīdī.", "Property details are as of the date the deal was registered.")}</p>`;
   $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
 $("dlg").onclick = e => { if (e.target == $("dlg") || e.target.closest(".x")) $("dlg").close(); };
 
 /* --- старт --- */
 async function boot() {
-  $("go").disabled = true;
-  try {
-    const s = await api("status");
-    $("fresh").textContent = `Данные по ${day(s.data_end)}. Период отсчитывается назад от этой даты.`;
-  } catch (e) { $("fresh").textContent = e.message; return; }
-  $("go").disabled = false;
+  $("go").disabled = true; labels();
+  try { status = await api("status"); } catch (e) { bootError = e; return labels(); }
+  $("go").disabled = false; labels();
   const u = new URLSearchParams(location.search);
   if (u.get("addr")) {
     if (u.get("period")) $("p").value = u.get("period");
-    try { await search(u.get("addr"), u.get("flat") || ""); chosen = { id: u.get("addr"), flat: u.get("flat") || "", flat_ok: true }; $("q").value = full(res.address); } catch (e) { fail(e); }
-  }
+    try { await search(u.get("addr"), u.get("flat") || ""); chosen = { id: u.get("addr"), std: res.address.std, flat: u.get("flat") || "", flat_ok: true }; $("q").value = withFlat(chosen.std, chosen.flat); } catch (e) { fail(e); }
+  } else if ($("q").value) $("q").oninput();
 }
 boot();
 </script>
