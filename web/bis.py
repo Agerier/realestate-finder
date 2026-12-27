@@ -18,14 +18,14 @@ KINDS = {"Jauna būvniecība": 1, "Pārbūve": 2, "Vienkāršota pārbūve": 2, 
 _LINES = re.compile("inženierbūv|energoapgād|autoceļ|elektronisk", re.I)
 
 
-def fetch(ds):
+def fetch(ds, kind="CSV"):
     """Файл хранится сутки: BIS обновляется каждый день, а сайт - дважды в месяц."""
-    path = DATA / "bis" / f"{ds}.csv"
+    path = DATA / "bis" / f"{ds}.{kind.lower()}"
     if not path.exists() or time.time() - path.stat().st_mtime > 86400:
         from update_data import download
         path.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(API + ds, timeout=60) as r:
-            found = [x for x in json.load(r)["result"]["resources"] if x["format"].upper() == "CSV"]
+            found = [x for x in json.load(r)["result"]["resources"] if x["format"].upper() == kind]
         new = path.parent / "new"
         new.mkdir(exist_ok=True)
         download(max(found, key=lambda x: x.get("last_modified") or "")["url"], new).replace(path)

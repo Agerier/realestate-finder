@@ -34,6 +34,7 @@ WEB = Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB.parent))
 from common import DATA, DB, tokens  # noqa: E402
 import bis  # noqa: E402
+import risks  # noqa: E402
 import cadastre  # noqa: E402
 from geo import inside, read_dbf, read_shp, to_lks  # noqa: E402
 
@@ -230,6 +231,7 @@ def build():
     for (y, x), rows in sites.items():
         jobs.append(pool.submit(save, out / "c" / f"{y}_{x}.bin", rows))
     save(out / "c" / "index.bin", [f"{y}_{x}" for y, x in sites])
+    save(out / "risks.bin", risks.load())
 
     # сделки с землёй и домами по номеру участка: находятся и те, у которых в источнике нет адреса
     (out / "m").mkdir()

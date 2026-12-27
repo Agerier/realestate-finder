@@ -38,7 +38,7 @@ def to_wgs(e, n):
     return math.degrees(lat), math.degrees(lon)
 
 
-def read_dbf(b):
+def read_dbf(b, encoding="utf-8"):
     count, head, size = struct.unpack("<IHH", b[4:12])
     fields, pos = [], 1
     for o in range(32, head - 1, 32):
@@ -48,7 +48,7 @@ def read_dbf(b):
         pos += b[o + 16]
     for i in range(count):
         r = b[head + i * size:head + (i + 1) * size]
-        yield {n: r[a:z].decode("utf-8", "replace").strip() for n, a, z in fields}
+        yield {n: r[a:z].decode(encoding, "replace").strip() for n, a, z in fields}
 
 
 def read_shp(b):

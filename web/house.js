@@ -127,5 +127,5 @@ const House = (() => {
     for (const s of list) L.circleMarker([s.lat, s.lon], { radius: 6, weight: 2, color: "#fff", fillColor: "#7a3fb0", fillOpacity: 1 }).bindPopup(() => `<b>${work(s.kind)}, ${stage(s.stage)}</b><br>${esc(s.name)}<br>${esc(s.where)}<br><span class="muted">${s.no}, ${day(s.date)}</span>`, { maxWidth: 280 }).addTo(marks);
     return marks;
   }
-  return { render, setup, construction, material };
+  return { render, setup, construction, material, zone: k => pick(ZONE, k) };
 })();

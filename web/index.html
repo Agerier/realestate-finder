@@ -68,8 +68,9 @@ details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; curs
 .tabs [aria-selected=true] { color: var(--text); border-color: var(--accent); }
 .card { padding: 18px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .card h2 + dl { margin-top: 10px; } .card ul { margin: 0 0 10px; padding-left: 20px; } .card > h3:first-of-type { margin-top: 20px; }
+.alert { border-left: 3px solid #c2410c; padding-left: 10px; } .map-legend { background: var(--card); color: var(--text); padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.35; max-width: 210px; max-height: 190px; overflow: auto; } .tint-nature { filter: sepia(1) saturate(2.2) hue-rotate(75deg); } .tint-forest { filter: sepia(1) saturate(2.5) hue-rotate(-15deg); } .map-legend[hidden] { display: none; } .map-legend p { margin: 0 0 3px; } .map-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; border: 1px solid #0004; }
 #mapbox { position: relative; } #mapbox.wide { height: 82dvh; } .leaflet-control-layers { background: var(--card) !important; color: var(--text) !important; } .leaflet-control-layers label { font-weight: 400; margin: 0; } .leaflet-control-layers input { width: auto; height: auto; }
-.leaflet-control-layers .leaflet-control-layers-toggle { width: auto !important; height: auto !important; padding: 5px 12px; background: none; color: var(--text); text-decoration: none; font-size: 14px; }
+.leaflet-control-layers .leaflet-control-layers-toggle { width: auto !important; height: auto !important; padding: 5px 12px; background: none !important; color: var(--text); text-decoration: none; font-size: 14px; }
 .wide-btn { padding: 6px 10px; border: 0; border-radius: 4px; background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; box-shadow: 0 1px 5px #0006; }
 .inputs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; } .inputs > div { flex: 0 1 180px; }
 .scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -112,7 +113,7 @@ th:first-child, td:first-child { text-align: left; white-space: normal; } tbody 
   <footer class="muted" id="foot"></footer>
 </main>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
-<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="layers.js"></script><script src="prices.js"></script>
+<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="risks.js"></script><script src="layers.js"></script><script src="prices.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -315,7 +316,8 @@ function stats(list) {
 }
 let tab = "deals";
 const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка и сделки рядом", "Novērtējums un darījumi tuvumā", "Estimate and nearby deals"], render: () => Near.render($("panel")) },
-  house: { name: ["Дом и земля", "Ēka un zeme", "Building and land"], render: () => House.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
+  house: { name: ["Дом и земля", "Ēka un zeme", "Building and land"], render: () => House.render($("panel")) },
+  risks: { name: ["Риски и планы", "Riski un plānojums", "Risks and planning"], render: () => Risks.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
 function show() {
   const a = res.address;
   $("out").innerHTML = `<h2>${a.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(a.std, a.flat))}</h2><div id="mapbox" hidden></div>

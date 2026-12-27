@@ -193,8 +193,8 @@ const Data = (() => {
     const b = await building(addr), rows = b[3].map(r => Object.fromEntries(meta.summary.map((k, i) => [k, r[i]]))).filter(d => d.obj == "Dz");
     return { flats: b[2].length, area: flat ? rows.find(d => d.flat == flat && d.area)?.area || b[5][flat]?.[1] : null, year: +String(rows.find(d => d.year)?.year || "").slice(0, 4) || null };
   }
-  const stats = () => load("stats");
+  const stats = () => load("stats"), risks = () => load("risks");
 
-  return { status, suggest, deals, deal, parcel, near, known, stats, sites, groups, shapes, cadastre, limitNames, address, setBase: b => base = b };
+  return { status, suggest, deals, deal, parcel, near, known, stats, risks, sites, groups, shapes, cadastre, limitNames, address, setBase: b => base = b };
 })();
 if (typeof module != "undefined") module.exports = Data;
