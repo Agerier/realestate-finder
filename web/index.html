@@ -57,12 +57,23 @@ details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; curs
 .tools button { height: 36px; padding: 0 12px; border: 1px solid var(--line); background: var(--card); font-size: 14px; cursor: pointer; }
 .langs { display: flex; } .langs button { margin-left: -1px; } .langs button:first-child { border-radius: 8px 0 0 8px; } .langs button:last-child { border-radius: 0 8px 8px 0; }
 .langs [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; } #theme { border-radius: 8px; }
-.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 16px 0; }
-.stats { display: grid; gap: 12px; } .stats > div { padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; } .stats > div { padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .big { font-size: 28px; font-weight: 650; line-height: 1.35; font-variant-numeric: tabular-nums; }
-#mapbox { min-height: 260px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } #map { height: 100%; min-height: 260px; z-index: 0; font: inherit; }
+#mapbox { height: 340px; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } #map { height: 100%; z-index: 0; font: inherit; }
+.leaflet-popup-content { font-size: 14px; } .leaflet-popup-content p { margin: 0 0 6px; } .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--text); }
+.leaflet-popup-content button, .plain { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 20px 0 0; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 8px 0; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; cursor: pointer; color: var(--muted); font-weight: 600; }
+.tabs [aria-selected=true] { color: var(--text); border-color: var(--accent); }
+.card { padding: 18px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.inputs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; } .inputs > div { flex: 0 1 180px; }
+.scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } th { font-size: 13px; color: var(--muted); } tr + tr td, tbody tr td { border-top: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; white-space: normal; } tbody tr:hover { background: var(--soft); }
+.chart { position: relative; margin-top: 14px; } .chart svg { display: block; width: 100%; height: auto; overflow: visible; } .chart text { fill: var(--muted); font-size: 12px; }
+.tip { position: absolute; top: 0; padding: 6px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; pointer-events: none; white-space: nowrap; transform: translateX(-50%); }
 .leaflet-container a { color: #17694a; }
-@media (max-width: 640px) { main { padding-top: 24px; } h1 { font-size: 25px; } form { grid-template-columns: 1fr; }
+@media (max-width: 640px) { th, td { padding: 9px 8px; } thead th { white-space: normal; } main { padding-top: 24px; } h1 { font-size: 25px; } form { grid-template-columns: 1fr; }
   .deal { grid-template-columns: 1fr auto; padding: 12px 14px; } .deal .d { grid-column: 1 / -1; } dialog { padding: 18px 18px 40px; } }
 </style>
 </head>
@@ -74,8 +85,9 @@ details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; curs
     </div>
     <button id="theme"></button>
   </div>
-  <h1 id="h1"></h1>
-  <p class="muted" id="fresh"></p>
+  <h1 id="h1"></h1><p class="muted" id="fresh"></p>
+  <div class="tabs" id="views" role="tablist"><button role="tab" data-view="search"></button><button role="tab" data-view="prices"></button></div>
+  <div id="search">
   <form id="f" autocomplete="off">
     <div class="field">
       <label for="q" id="lq"></label>
@@ -90,10 +102,12 @@ details { border-bottom: 1px solid var(--line); } summary { padding: 9px 0; curs
   </form>
   <p id="msg" class="muted" role="status"></p>
   <section id="out"></section>
+  </div>
+  <section id="prices" hidden></section>
   <footer class="muted" id="foot"></footer>
 </main>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
-<script src="data.js"></script>
+<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="prices.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -176,12 +190,23 @@ function labels() {
     `<p>Источник: открытые данные Земельной службы Латвии (VZD) о сделках купли-продажи, зарегистрированных в земельной книге, и Государственный реестр адресов. ${vzd}, лицензия CC BY 4.0. Обновляются раз в месяц.</p><p>Имён сторон, дарений, наследства и ипотек в открытых данных нет. Их можно посмотреть только в самой ${link(zg, "земельной книге")} по кадастровому номеру.</p>`,
     `<p>Avots: Valsts zemes dienesta (VZD) atvērtie dati par zemesgrāmatā reģistrētiem pirkuma un pārdevuma darījumiem un Valsts adrešu reģistrs. ${vzd}, licence CC BY 4.0. Dati tiek atjaunoti reizi mēnesī.</p><p>Atvērtajos datos nav pušu vārdu, dāvinājumu, mantojumu un hipotēku. Tos var apskatīt tikai pašā ${link(zg, "zemesgrāmatā")} pēc kadastra numura.</p>`,
     `<p>Source: open data from the State Land Service of Latvia (VZD) on sales registered in the Land Register, and the State Address Register. ${vzd}, CC BY 4.0 licence. Updated once a month.</p><p>The open data has no names, gifts, inheritances or mortgages. Those can only be seen in the ${link(zg, "Land Register")} itself, by cadastral number.</p>`);
-  $("msg").textContent = message();
+  $("msg").textContent = message(); viewLabels();
 }
 document.querySelector(".langs").onclick = e => {
   const b = e.target.closest("[data-lang]"); if (!b) return;
-  lang = b.dataset.lang; store.set("lang", lang); labels(); if (res) show();
+  lang = b.dataset.lang; store.set("lang", lang); labels(); if (res) show(); if (view == "prices") Prices.render();
 };
+
+/* --- разделы сайта --- */
+let view = "search";
+function setView(v) {
+  view = v; $("search").hidden = v != "search"; $("prices").hidden = v != "prices"; viewLabels();
+  if (v == "prices") Prices.render(); else if (map) map.invalidateSize(false);
+}
+function viewLabels() {
+  document.querySelectorAll("[data-view]").forEach(b => { b.textContent = b.dataset.view == "search" ? t("Поиск по адресу", "Meklēt pēc adreses", "Search by address") : t("Цены по районам", "Cenas pa rajoniem", "Prices by area"); b.setAttribute("aria-selected", b.dataset.view == view); });
+}
+$("views").onclick = e => { const b = e.target.closest("[data-view]"); if (!b || !status) return; setView(b.dataset.view); history.replaceState(null, "", b.dataset.view == "prices" ? "#prices" : res ? "?" + res.link : location.pathname); };
 
 /* --- адрес --- */
 let items = [], active = -1, chosen = null, seq = 0, timer;
@@ -244,8 +269,13 @@ $("f").onsubmit = async e => {
 };
 async function search(addr, flat) {
   res = await api("deals", { addr, flat, period: $("p").value });
-  filter = ""; history.replaceState(null, "", "?" + new URLSearchParams({ addr, flat, period: $("p").value }));
-  show();
+  filter = ""; res.addr = +addr; res.link = new URLSearchParams({ addr, flat, period: $("p").value }); history.replaceState(null, "", "?" + res.link);
+  show(); Near.load(res).catch(() => {});
+}
+async function openAddress(addr) {                         // переход к соседнему дому с карты или из списка
+  try { await search(addr, ""); } catch (e) { return fail(e); }
+  chosen = { id: addr, std: res.address.std, flat: "", flat_ok: true }; $("q").value = chosen.std;
+  message = () => ""; $("msg").textContent = ""; $("out").scrollIntoView({ block: "start" });
 }
 
 /* Средние считаются по сделкам, которые сейчас в списке. Цена за м² = сумма всех цен ÷ сумма всех площадей:
@@ -266,21 +296,28 @@ function stats(list) {
   return `<div class="stats"><div><p class="muted">${t("Средняя цена за", "Vidējā cena par", "Average price per")} ${what}</p><p class="big">${a.m2 == null ? "–" : eur(a.m2, a.m2 < 100 ? 2 : 0)}</p><p class="muted">${note}</p></div>
     <div><p class="muted">${t("Средняя сумма сделки", "Vidējā darījuma summa", "Average deal amount")}</p><p class="big">${eur(a.deal, 0)}</p><p class="muted">${t("По всем сделкам в списке", "Visi sarakstā esošie darījumi", "Based on all deals in the list")}: ${n(list.length)}</p></div></div>`;
 }
+let tab = "deals";
+const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка и сделки рядом", "Novērtējums un darījumi tuvumā", "Estimate and nearby deals"], render: () => Near.render($("panel")) } };
 function show() {
+  const a = res.address;
+  $("out").innerHTML = `<h2>${esc(withFlat(a.std, a.flat))}</h2><div id="mapbox" hidden></div>
+    <div class="tabs" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k == tab}">${t(...v.name)}</button>`).join("")}</div><div id="panel" role="tabpanel"></div>`;
+  TABS[tab].render(); drawMap(a);
+}
+function showDeals() {
   const a = res.address, all = res.deals, groups = {};
   all.forEach(d => groups[group(d)] = (groups[group(d)] || 0) + 1);
   const list = all.filter(d => !filter || group(d) == filter);
   if (sort != "date") list.sort((x, y) => (y[sort] ?? -1) - (x[sort] ?? -1));
-  let h = `<h2>${esc(withFlat(a.std, a.flat))}</h2><p class="muted" role="status">${plural(all.length, "deal")}, ${day(res.from)} – ${day(res.to)}</p>`;
+  let h = `<p class="muted" role="status" style="margin-top:14px">${plural(all.length, "deal")}, ${day(res.from)} – ${day(res.to)}</p>`;
   const keys = Object.keys(GROUPS).filter(k => groups[k]);
   if (keys.length > 1) h += `<div class="bar">${[["", t("Все", "Visi", "All"), all.length], ...keys.map(k => [k, pick(GROUPS, k), groups[k]])].map(([k, name, c]) => `<button class="chip" data-f="${k}" aria-pressed="${filter == k}">${name} ${n(c)}</button>`).join("")}</div>`;
-  h += `<div class="info">${all.length ? stats(list) : ""}<div id="mapbox" hidden></div></div>`;
+  if (all.length) h += stats(list);
   if (!all.length) h += `<div class="empty">${t("За этот период сделок по адресу не зарегистрировано. Попробуйте период длиннее", "Šajā periodā darījumi ar šo adresi nav reģistrēti. Izvēlieties garāku periodu", "No deals were registered at this address in this period. Try a longer period")}${a.flat ? t(" или уберите номер квартиры, чтобы увидеть весь дом", " vai noņemiet dzīvokļa numuru, lai redzētu visu ēku", " or remove the flat number to see the whole building") : ""}.</div>`;
   else h += `<div class="bar"><select id="s" aria-label="${t("Сортировка", "Kārtošana", "Sort by")}"><option value="date">${t("Сначала новые", "Vispirms jaunākie", "Newest first")}</option><option value="amount">${t("Сначала дорогие", "Vispirms dārgākie", "Most expensive first")}</option><option value="price_m2">${t("По цене за м²", "Pēc cenas par m²", "By price per m²")}</option></select></div>
     <div class="deals">${list.map(row).join("")}</div>`;
-  $("out").innerHTML = h;
-  if ($("s")) { $("s").value = sort; $("s").onchange = e => { sort = e.target.value; show(); }; }
-  drawMap(a);
+  $("panel").innerHTML = h;
+  if ($("s")) { $("s").value = sort; $("s").onchange = e => { sort = e.target.value; showDeals(); }; }
 }
 const m2 = (v, d = 2) => v && n(v, d) + t(" м²", " m²", " m²");
 function row(d) {
@@ -293,7 +330,10 @@ function row(d) {
 }
 $("out").onclick = e => {
   const c = e.target.closest("[data-f]"), d = e.target.closest("[data-id]");
-  if (c) { filter = c.dataset.f; show(); document.querySelector(`[data-f="${filter}"]`).focus(); }
+  const tb = e.target.closest("[data-tab]"), ad = e.target.closest("[data-addr]");
+  if (tb) { tab = tb.dataset.tab; document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b == tb)); TABS[tab].render(); }
+  if (ad) openAddress(+ad.dataset.addr);
+  if (c) { filter = c.dataset.f; showDeals(); document.querySelector(`[data-f="${filter}"]`).focus(); }
   if (d) openDeal(d.dataset.id).catch(fail);
 };
 
@@ -321,7 +361,8 @@ async function drawMap(a) {
     pin = L.circleMarker([a.lat, a.lon], { radius: 10, weight: 3, color: "#fff", fillColor: "#c8321a", fillOpacity: 1 }).addTo(map);
   }
   map.invalidateSize(false);
-  if (map.shown != a) { map.shown = a; map.setView([a.lat, a.lon], 16, { animate: false }); pin.setLatLng([a.lat, a.lon]); }
+  if (map.shown != a) { map.shown = a; map.setView([a.lat, a.lon], 16, { animate: false }); pin.setLatLng([a.lat, a.lon]).bringToFront(); }
+  Near.draw();
   mapEl.setAttribute("role", "region"); mapEl.setAttribute("aria-label", t("Карта", "Karte", "Map"));
 }
 
@@ -386,6 +427,7 @@ async function boot() {
   try { status = await api("status"); } catch (e) { bootError = e; return labels(); }
   $("go").disabled = false; labels();
   const u = new URLSearchParams(location.search);
+  if (location.hash == "#prices") setView("prices");
   if (u.get("addr")) {
     if (u.get("period")) $("p").value = u.get("period");
     try { await search(u.get("addr"), u.get("flat") || ""); chosen = { id: u.get("addr"), std: res.address.std, flat: u.get("flat") || "", flat_ok: true }; $("q").value = withFlat(chosen.std, chosen.flat); } catch (e) { fail(e); }

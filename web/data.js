@@ -1,4 +1,5 @@
 /* Поиск по готовым файлам сайта. Сервер не нужен: браузер сам загружает только нужные файлы. */
+if (typeof module != "undefined") globalThis.Estimate = require("./estimate.js");
 const Data = (() => {
   const KEY = 3, LIMIT = 12, PERIODS = { "1m": 1, "3m": 3, "6m": 6, "1y": 12, "3y": 36, "5y": 60 };
   // «iela 13A - 52», «"Muiža" - 1», «iela 13 dz. 5», «iela 13 кв. 5»; но не «33 k-2» и не «LV-1010»
@@ -133,6 +134,28 @@ const Data = (() => {
     return { ...d, rows: raw.map(r => Object.fromEntries(cols.map((c, i) => [c, r[i]]))) };
   }
 
-  return { status, suggest, deals, deal, setBase: b => base = b };
+  /* Сделки в радиусе от точки: загружаются только клетки, которые круг задевает */
+  const CELL = [0.04, 0.08];
+  async function near({ lat, lon, radius }) {
+    const dy = radius / 111000, dx = dy / Math.cos(lat * Math.PI / 180), names = [], have = new Set(await load("g/index"));
+    for (let y = Math.floor((lat - dy) / CELL[0]); y <= Math.floor((lat + dy) / CELL[0]); y++)
+      for (let x = Math.floor((lon - dx) / CELL[1]); x <= Math.floor((lon + dx) / CELL[1]); x++) if (have.has(`${y}_${x}`)) names.push(`${y}_${x}`);
+    const out = [];
+    for (const [houses, list] of await Promise.all(names.map(k => load("g/" + k)))) {
+      const at = houses.map(([addr, lat2, lon2, std]) => ({ addr, lat: lat2, lon: lon2, std, m: Estimate.distance(lat, lon, lat2, lon2) }));
+      for (const [h, id, date, obj, amount, price_m2, area, year, flat, partial] of list)
+        if (at[h].m <= radius) out.push({ ...at[h], id, date, obj, amount, price_m2, area, year, flat, partial });
+    }
+    return out;
+  }
+
+  /* Что известно о квартире или доме из прошлых сделок: площадь и год */
+  async function known({ addr, flat }) {
+    const b = await building(addr), rows = b[3].map(r => Object.fromEntries(meta.summary.map((k, i) => [k, r[i]]))).filter(d => d.obj == "Dz");
+    return { flats: b[2].length, area: flat ? rows.find(d => d.flat == flat && d.area)?.area : null, year: +String(rows.find(d => d.year)?.year || "").slice(0, 4) || null };
+  }
+  const stats = () => load("stats");
+
+  return { status, suggest, deals, deal, near, known, stats, setBase: b => base = b };
 })();
 if (typeof module != "undefined") module.exports = Data;
