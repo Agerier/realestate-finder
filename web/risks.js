@@ -115,14 +115,18 @@ const Risks = (() => {
   const FLOODS = [["#97ddf2", ["раз в 10 лет", "reizi 10 gados", "once in 10 years"]], ["#63faf2", ["раз в 100 лет", "reizi 100 gados", "once in 100 years"]], ["#cffaf2", ["раз в 200 лет", "reizi 200 gados", "once in 200 years"]]];
   const DB = [["#ffecd9", "50–54"], ["#f4c5a3", "55–59"], ["#ec9c80", "60–64"], ["#e26b51", "65–69"], ["#d73a26", "70–74"], ["#cc0000", "75+"]].map(([c, s]) => [c, [s + " дБ", s + " dB", s + " dB"]]);
   const ZONES = [["#fff38c", "DzS"], ["#ffd37f", "DzM"], ["#d79e84", "DzD"], ["#ff7382", "P"], ["#cd6699", "JC"], ["#c29ed7", "R"], ["#e1e1e1", "TR"], ["#c5c5c5", "TA"], ["#a4ff23", "DA"], ["#d1e6b4", "M"], ["#ffffe0", "L"], ["#c8ebff", "Ū"]];
+  const mark = (d, color, text) => L.circleMarker([d[0], d[1]], { radius: 6, weight: 2, color: "#fff", fillColor: color, fillOpacity: 1 }).bindPopup(text);
   const LAYERS = [
     { name: ["Зоны планировки", "Funkcionālās zonas", "Zoning"], wms: [["zone", "funkcionalais_zonejums"]], legend: () => ZONES.map(([c, k]) => [c, House.zone(k)]) },
     { name: ["Затопление", "Applūšana", "Flooding"], wms: [["spring", "0,1,3,2"], ["sea", "0,1,2"], ["ice", "0,1,2"]], legend: () => FLOODS.map(([c, s]) => [c, t(...s)]) },
     { name: ["Шум за сутки", "Diennakts troksnis", "Day-evening-night noise"], wms: [["city", "9"], ["road", "25"], ["rail", "0"], ["air", "1"]], legend: () => DB.map(([c, s]) => [c, t(...s)]) },
     { name: ["Охраняемая природа", "Aizsargājamās dabas teritorijas", "Protected nature"], wms: [["nature", "ProtectedSitesDesignationLayers"]], legend: () => [["#aaa", t("охраняемая территория", "aizsargājama teritorija", "protected area"), "tint-nature"]] },
     { name: ["Лес", "Mežs", "Forest"], wms: [["forest", "vmd_lc_values"]], legend: () => [["#aaa", t("лесной участок (данные 2022 года)", "meža nogabals (2022. gada dati)", "forest stand (2022 data)"), "tint-forest"]] },
-    { name: ["Загрязнённые места", "Piesārņotās vietas", "Polluted sites"], points: "dirty", legend: () => [["#a3231a", t("загрязнено", "piesārņota vieta", "polluted")], ["#d98a00", t("возможно загрязнено", "potenciāli piesārņota vieta", "potentially polluted")]] },
-    { name: ["Деградирующие здания Риги", "Vidi degradējošas būves Rīgā", "Derelict buildings in Riga"], points: "ruins", legend: () => [["#5b4636", t("здание с присвоенным классом", "klasificēta būve", "classified building")]] },
+    { name: ["Загрязнённые места", "Piesārņotās vietas", "Polluted sites"], load: async () => (await Data.risks()).dirty, legend: () => [["#a3231a", t("загрязнено", "piesārņota vieta", "polluted")], ["#d98a00", t("возможно загрязнено", "potenciāli piesārņota vieta", "potentially polluted")]],
+      draw: d => mark(d, d[2] ? "#a3231a" : "#d98a00", () => `<b>${esc(d[3])}</b><br>${kindOf(d)}, ${esc(pick(PLACE, d[4]) || d[4])}<br><span class="muted">${esc(d[5])}</span>`) },
+    { name: ["Деградирующие здания Риги", "Vidi degradējošas būves Rīgā", "Derelict buildings in Riga"], load: async () => (await Data.risks()).ruins, legend: () => [["#5b4636", t("здание с присвоенным классом", "klasificēta būve", "classified building")]],
+      draw: d => mark(d, "#5b4636", () => `<b>${esc(d[3])}</b><br>${t("деградирующее здание, класс", "vidi degradējoša būve, klase", "derelict building, class")} ${esc(d[2])}<br><span class="muted">${esc(d[4])}</span>`) },
+    ...Around.layers(),
   ];
   const TINT = { nature: true, forest: true };                // эти сервисы рисуют всё серым, цвет задаёт фильтр в стилях
   const ZOOM = 12;
@@ -141,24 +145,22 @@ const Risks = (() => {
   }
   function legend() {
     if (!box) return;
-    const on = LAYERS.filter(l => map.hasLayer(l.layer)), far = map.getZoom() < ZOOM;
+    const on = LAYERS.filter(l => map.hasLayer(l.layer));
     box.hidden = !on.length;
-    box.innerHTML = on.map(l => `<p><b>${t(...l.name)}</b></p>${far ? `<p>${t("Приблизьте карту", "Pietuviniet karti", "Zoom in")}</p>` : l.broken ? `<p>${t("Часть карты не загрузилась", "Daļa kartes netika ielādēta", "Part of the map did not load")}</p>` : l.busy.size ? `<p>${t("Загружается…", "Ielādē…", "Loading…")}</p>` : ""}${l.legend().map(([c, s, tint = ""]) => `<p><i class="${tint}" style="background:${c}"></i>${esc(s)}</p>`).join("")}`).join("");
+    box.innerHTML = on.map(l => `<p><b>${t(...l.name)}</b></p>${map.getZoom() < (l.zoom || ZOOM) ? `<p>${t("Приблизьте карту", "Pietuviniet karti", "Zoom in")}</p>` : l.broken ? `<p>${t("Часть карты не загрузилась", "Daļa kartes netika ielādēta", "Part of the map did not load")}</p>` : l.busy.size ? `<p>${t("Загружается…", "Ielādē…", "Loading…")}</p>` : ""}${l.legend().map(([c, s, tint = ""]) => `<p><i class="${tint}" style="background:${c}"></i>${esc(s)}</p>`).join("")}`).join("");
   }
   async function points() {
-    for (const l of LAYERS.filter(x => x.points)) {
+    for (const l of LAYERS.filter(x => x.load)) {
       if (!map.hasLayer(l.layer)) continue;
-      const rows = (await Data.risks().catch(() => null))?.[l.points]; l.broken = !rows;
-      const area = map.getBounds().pad(.1), near = map.getZoom() < ZOOM ? [] : (rows || []).filter(d => area.contains([d[0], d[1]])), keep = new Set(near);
+      const area = map.getBounds().pad(.1), my = l.turn = (l.turn || 0) + 1, close = map.getZoom() >= (l.zoom || ZOOM);
+      const rows = close ? await l.load(area).catch(() => null) : [];
+      if (my != l.turn || !map.hasLayer(l.layer)) continue;    // карту успели сдвинуть, ответ устарел
+      l.broken = !rows;
+      const near = (rows || []).filter(d => area.contains([d[0], d[1]])), keep = new Set(near);
       // отметки не пересоздаются: сдвиг карты под всплывающее окно закрыл бы это окно
       l.marks ??= new Map(); for (const [d, m] of l.marks) if (!keep.has(d)) { l.layer.removeLayer(m); l.marks.delete(d); }
       if (!rows) legend();
-      for (const d of near) if (!l.marks.has(d)) {
-        const dirt = l.points == "dirty";
-        const mark = L.circleMarker([d[0], d[1]], { radius: 6, weight: 2, color: "#fff", fillColor: dirt ? (d[2] ? "#a3231a" : "#d98a00") : "#5b4636", fillOpacity: 1 })
-          .bindPopup(() => dirt ? `<b>${esc(d[3])}</b><br>${kindOf(d)}, ${esc(pick(PLACE, d[4]) || d[4])}<br><span class="muted">${esc(d[5])}</span>` : `<b>${esc(d[3])}</b><br>${t("деградирующее здание, класс", "vidi degradējoša būve, klase", "derelict building, class")} ${esc(d[2])}<br><span class="muted">${esc(d[4])}</span>`).addTo(l.layer);
-        l.marks.set(d, mark);
-      }
+      for (const d of near) if (!l.marks.has(d)) l.marks.set(d, l.draw(d).addTo(l.layer));
     }
   }
   return { render, setup, legend, layers: () => LAYERS.map(l => [l.layer, l.name]), ask, read, level };

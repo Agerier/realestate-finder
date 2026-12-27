@@ -35,6 +35,8 @@ sys.path.insert(0, str(WEB.parent))
 from common import DATA, DB, tokens  # noqa: E402
 import bis  # noqa: E402
 import risks  # noqa: E402
+import schools  # noqa: E402
+import stops  # noqa: E402
 import cadastre  # noqa: E402
 from geo import inside, read_dbf, read_shp, to_lks  # noqa: E402
 
@@ -232,6 +234,22 @@ def build():
         jobs.append(pool.submit(save, out / "c" / f"{y}_{x}.bin", rows))
     save(out / "c" / "index.bin", [f"{y}_{x}" for y, x in sites])
     save(out / "risks.bin", risks.load())
+
+    # школы одним файлом, остановки по клеткам карты; станций поезда мало, они нужны и издалека
+    places = {}
+    for lat, lon, std in db.execute("SELECT lat, lon, std FROM addr WHERE lat IS NOT NULL"):
+        k, at = schools.key(std), (round(lat, 6), round(lon, 6))
+        # одно имя у двух хуторов: лучше не показать школу, чем показать не там
+        places[k] = at if k not in places or places[k] and abs(places[k][0] - lat) + abs(places[k][1] - lon) < .003 else None
+    halts, missing = stops.load()
+    save(out / "around.bin", {"schools": schools.load(places)[0], "trains": [r for r in halts if r[3] == stops.TRAIN], "missing": missing})
+    (out / "s").mkdir()
+    by_cell = defaultdict(list)
+    for row in halts:
+        by_cell[math.floor(row[0] / CELL[0]), math.floor(row[1] / CELL[1])].append(row)
+    for (y, x), rows in by_cell.items():
+        jobs.append(pool.submit(save, out / "s" / f"{y}_{x}.bin", rows))
+    save(out / "s" / "index.bin", [f"{y}_{x}" for y, x in by_cell])
 
     # сделки с землёй и домами по номеру участка: находятся и те, у которых в источнике нет адреса
     (out / "m").mkdir()

@@ -69,7 +69,7 @@ def download(url, folder):
     path = Path(folder) / url.rsplit("/", 1)[-1]
     for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
+            req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "open-data-reader/1.0"})
             with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as out:
                 zipped = r.headers.get("Content-Encoding") == "gzip"
                 shutil.copyfileobj(gzip.GzipFile(fileobj=r) if zipped else r, out, 1 << 20)

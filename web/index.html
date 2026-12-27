@@ -113,7 +113,7 @@ th:first-child, td:first-child { text-align: left; white-space: normal; } tbody 
   <footer class="muted" id="foot"></footer>
 </main>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
-<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="risks.js"></script><script src="layers.js"></script><script src="prices.js"></script>
+<script src="estimate.js"></script><script src="data.js"></script><script src="near.js"></script><script src="house.js"></script><script src="vastu.js"></script><script src="around.js"></script><script src="risks.js"></script><script src="layers.js"></script><script src="prices.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -317,7 +317,8 @@ function stats(list) {
 let tab = "deals";
 const TABS = { deals: { name: ["Сделки", "Darījumi", "Deals"], render: () => showDeals() }, near: { name: ["Оценка и сделки рядом", "Novērtējums un darījumi tuvumā", "Estimate and nearby deals"], render: () => Near.render($("panel")) },
   house: { name: ["Дом и земля", "Ēka un zeme", "Building and land"], render: () => House.render($("panel")) },
-  risks: { name: ["Риски и планы", "Riski un plānojums", "Risks and planning"], render: () => Risks.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
+  risks: { name: ["Риски и планы", "Riski un plānojums", "Risks and planning"], render: () => Risks.render($("panel")) },
+  around: { name: ["Школы и транспорт", "Skolas un transports", "Schools and transport"], render: () => Around.render($("panel")) }, vastu: { name: ["Васту", "Vastu", "Vastu"], render: () => Vastu.render($("panel")) } };
 function show() {
   const a = res.address;
   $("out").innerHTML = `<h2>${a.cad ? t("Участок", "Zemes vienība", "Parcel") + " " : ""}${esc(withFlat(a.std, a.flat))}</h2><div id="mapbox" hidden></div>
