@@ -53,8 +53,9 @@ const Around = (() => {
     return `<div class="card"><h2>${t("Остановки", "Pieturas", "Stops")}</h2>` +
       (list.length ? (far ? `<p class="muted">${t("В радиусе 700 м остановок нет, показана ближайшая.", "700 m rādiusā pieturu nav, parādīta tuvākā.", "No stops within 700 m, the nearest one is shown.")}</p>` : "") + `<dl>${list.slice(0, 8).map(row).join("")}</dl>${more(list.slice(8).map(row))}` : `<p>${t("В радиусе 10 км остановок нет.", "10 km rādiusā pieturu nav.", "No stops within 10 km.")}</p>`) +
       (train && train.m < 30000 ? `<h3>${t("Ближайшая станция поезда", "Tuvākā dzelzceļa stacija", "Nearest railway station")}</h3><dl>${row(group([train])[0])}</dl>` : "") +
-      `<p class="muted">${t("Отправления посчитаны за обычную среду, во все стороны вместе.", "Atiešanas saskaitītas parastā trešdienā, visos virzienos kopā.", "Departures are counted for a regular Wednesday, all directions together.")}${base.missing.length ? " " + t("Сейчас нет расписания: ", "Pašlaik nav saraksta: ", "Timetable currently missing: ") + esc(base.missing.join(", ")) + "." : ""}</p></div>`;
+      `<p class="muted">${t("Отправления посчитаны за обычную среду, во все стороны вместе.", "Atiešanas saskaitītas parastā trešdienā, visos virzienos kopā.", "Departures are counted for a regular Wednesday, all directions together.")}${base.missing.length ? " " + t("Сейчас нет расписания: ", "Pašlaik nav saraksta: ", "Timetable currently missing: ") + esc(base.missing.join(", ")) + "." : ""}${dated(base.old)}</p></div>`;
   }
+  const dated = old => { const days = Object.values(old).sort(); return days.length ? ` ${t("Расписания", "Saraksti", "Timetables")} ${esc(Object.keys(old).join(", "))}: ${t("на", "uz", "as of")} ${day(days[0])}.` : ""; };
   const more = rows => rows.length ? `<details><summary>${t("Показать ещё", "Rādīt vēl", "Show more")}: ${rows.length}</summary><dl>${rows.join("")}</dl></details>` : "";
   function schools(all, a) {
     return Object.entries(KINDS).sort(([x], [y]) => [1, 2, 4, 3].indexOf(+x) - [1, 2, 4, 3].indexOf(+y)).map(([kind, k]) => {

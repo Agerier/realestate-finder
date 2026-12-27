@@ -241,8 +241,8 @@ def build():
         k, at = schools.key(std), (round(lat, 6), round(lon, 6))
         # одно имя у двух хуторов: лучше не показать школу, чем показать не там
         places[k] = at if k not in places or places[k] and abs(places[k][0] - lat) + abs(places[k][1] - lon) < .003 else None
-    halts, missing = stops.load()
-    save(out / "around.bin", {"schools": schools.load(places)[0], "trains": [r for r in halts if r[3] == stops.TRAIN], "missing": missing})
+    halts, missing, old, _ = stops.load()
+    save(out / "around.bin", {"schools": schools.load(places)[0], "trains": [r for r in halts if r[3] == stops.TRAIN], "missing": missing, "old": old})
     (out / "s").mkdir()
     by_cell = defaultdict(list)
     for row in halts:
